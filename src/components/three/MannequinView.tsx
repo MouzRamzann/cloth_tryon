@@ -33,6 +33,28 @@ function canvasShim(gl: ExpoWebGLRenderingContext) {
 }
 
 /**
+ * three.js (r163+) rejects any context that is `instanceof WebGLRenderingContext`, to refuse
+ * WebGL 1. Older native expo-gl builds (e.g. the one inside Expo Go) make their WebGL 2 context
+ * inherit from the WebGL 1 class, so the check fires on a real WebGL 2 context. Hide that global
+ * only while the renderer is constructed; three assumes WebGL 2 everywhere else.
+ */
+export function createRenderer(ctx: ExpoWebGLRenderingContext): THREE.WebGLRenderer {
+  const g = globalThis as { WebGLRenderingContext?: unknown };
+  const saved = g.WebGLRenderingContext;
+  g.WebGLRenderingContext = undefined;
+  try {
+    return new THREE.WebGLRenderer({
+      canvas: canvasShim(ctx),
+      context: ctx as unknown as WebGL2RenderingContext,
+      antialias: false,
+      powerPreference: 'default',
+    });
+  } finally {
+    g.WebGLRenderingContext = saved;
+  }
+}
+
+/**
  * The 3D mannequin (src/lib/mannequin3d) on an expo-gl surface. Drag sideways to turn it; it keeps
  * turning a little after you let go. Changing the body morphs smoothly. Draws only when something
  * changed (morph, drag, drift), so an idle screen costs nothing.
@@ -88,12 +110,14 @@ export function MannequinView({ body, width, height, testID }: Props) {
   );
 
   const onContextCreate = (ctx: ExpoWebGLRenderingContext) => {
-    const renderer = new THREE.WebGLRenderer({
-      canvas: canvasShim(ctx),
-      context: ctx,
-      antialias: false,
-      powerPreference: 'default',
-    });
+    const info = ctx as unknown as { supportsWebGL2?: boolean };
+    if (__DEV__)
+      console.log(
+        `[MannequinView] GL context: webgl2=${String(info.supportsWebGL2)} ` +
+          `version=${ctx.getParameter(ctx.VERSION)} renderer=${ctx.getParameter(ctx.RENDERER)} ` +
+          `size=${ctx.drawingBufferWidth}x${ctx.drawingBufferHeight}`,
+      );
+    const renderer = createRenderer(ctx);
     renderer.setPixelRatio(1);
     const s = createStudio(renderer, { background: colors.surface, floor: '#E6DACB' });
     s.resize(ctx.drawingBufferWidth, ctx.drawingBufferHeight);
