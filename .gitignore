@@ -41,3 +41,4 @@ yarn-error.*
 /android
 *-preview.png
 lookbook-*.png
+teardown-out/
