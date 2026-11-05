@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.0.23",
     "expo-constants": "~58.0.15",
     "expo-linking": "~58.0.16",
@@ -12,7 +14,8 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zustand": "^5.0.16"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14",
@@ -36,7 +39,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "jest",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "templates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-templates.mjs",
+    "templates:index": "node scripts/build-template-index.mjs",
+    "templates:preview": "node scripts/preview-templates.mjs"
   },
   "private": true,
   "overrides": {

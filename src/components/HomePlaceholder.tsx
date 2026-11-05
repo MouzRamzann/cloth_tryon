@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -13,7 +14,7 @@ export function HomePlaceholder() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>Phase 1 · Foundation</Text>
+        <Text style={styles.eyebrow}>Phase 2 · Body builder</Text>
         <Text style={styles.title}>{APP_NAME}</Text>
         <Text style={styles.body}>
           Build an outfit on a mannequin and turn it into a lookbook image.
@@ -35,7 +36,7 @@ export function HomePlaceholder() {
         </Text>
       </View>
 
-      <Button label="Start building (coming in phase 2)" disabled />
+      <Button label="Set up your body" onPress={() => router.push('/body')} />
     </Screen>
   );
 }

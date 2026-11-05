@@ -16,6 +16,9 @@ npm install
 npx expo start
 ```
 
+The app runs in Expo Go: Skia and AsyncStorage are both bundled there (MMKV would need a dev
+build, so persistence uses AsyncStorage).
+
 Scan the QR code with Expo Go (Android) or the Camera app (iOS). Phone and computer must be on the
 same network; otherwise run `npx expo start --tunnel`.
 
@@ -38,9 +41,22 @@ src/
   lib/          Logic: outfit spec, palette, patterns, render, credits …
   theme/        Design tokens
   constants/    App name, credit handle, scheme
+  store/        Zustand stores (persisted with AsyncStorage)
 assets/
-  templates/    Garment and body templates (phase 2+)
+  templates/    Body, hair and garment art as SVG-path JSON (see assets/templates/README.md)
+scripts/        Template generator, registry index, CanvasKit preview
 ```
+
+## Templates
+
+Mannequin and garment art is data, not code: `assets/templates/**.json`, documented in
+[assets/templates/README.md](assets/templates/README.md).
+
+| Script                      | What it does                                          |
+| --------------------------- | ----------------------------------------------------- |
+| `npm run templates`         | Regenerate v0 art (never overwrites designer files)   |
+| `npm run templates:index`   | Rebuild the registry after adding/removing JSON files |
+| `npm run templates:preview` | Render a PNG contact sheet with CanvasKit (no phone)  |
 
 ## The outfit spec
 
