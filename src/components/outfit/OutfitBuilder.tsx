@@ -16,8 +16,10 @@ import { Chip } from '@/components/controls/Chip';
 import { ACCESSORY_LABELS, TABS, tabForSlot, type TabId } from '@/lib/catalog';
 import { canRedo, canUndo } from '@/lib/history';
 import { buildSpec } from '@/lib/outfit';
-import { specHash, type Slot } from '@/lib/outfitSpec';
+import type { Scene, Slot } from '@/lib/outfitSpec';
+import { ScenePickerSheet } from '@/components/look/ScenePickerSheet';
 import { useBodyStore } from '@/store/bodyStore';
+import { useLookStore } from '@/store/lookStore';
 import { useOutfitStore } from '@/store/outfitStore';
 import { colors, spacing, typography } from '@/theme/tokens';
 
@@ -47,13 +49,21 @@ export function OutfitBuilder() {
     if (t === 'accessories') setAccessory(s);
   };
 
+  const [pickingScene, setPickingScene] = useState(false);
+  const startLook = useLookStore((s) => s.start);
+
   const createLook = () => {
-    // Phase 4 replaces this with the scene picker and render flow.
-    const spec = buildSpec(body, outfit, 'beige_mirror');
-    Alert.alert(
-      'Ready to style',
-      `${spec.items.length} items · spec ${specHash(spec).slice(0, 8)}\nScene picker and render arrive in the next phase.`,
-    );
+    if (Object.keys(outfit).length === 0) {
+      Alert.alert('Add something first', 'Pick at least one item to style.');
+      return;
+    }
+    setPickingScene(true);
+  };
+
+  const onPickScene = (scene: Scene) => {
+    setPickingScene(false);
+    startLook(buildSpec(body, outfit, scene));
+    router.push('/generating');
   };
 
   return (
@@ -108,6 +118,14 @@ export function OutfitBuilder() {
       <View style={styles.cta}>
         <Button label="Create my look" onPress={createLook} />
       </View>
+
+      <ScenePickerSheet
+        visible={pickingScene}
+        body={body}
+        outfit={outfit}
+        onClose={() => setPickingScene(false)}
+        onPick={onPickScene}
+      />
     </SafeAreaView>
   );
 }

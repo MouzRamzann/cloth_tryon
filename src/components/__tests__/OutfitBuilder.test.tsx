@@ -5,6 +5,7 @@ import { DEFAULT_BODY } from '@/lib/body';
 import { DEFAULT_OUTFIT } from '@/lib/outfit';
 import { historyOf } from '@/lib/history';
 import { useBodyStore } from '@/store/bodyStore';
+import { useLookStore } from '@/store/lookStore';
 import { useOutfitStore } from '@/store/outfitStore';
 
 // Skia drawing is covered by the CanvasKit tests; here we test the editing flow.
@@ -18,6 +19,14 @@ jest.mock('../outfit/OutfitStage', () => {
   };
 });
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+const mockRouter = jest.requireMock('expo-router').router as Record<string, jest.Mock>;
+jest.mock('../look/ScenePickerSheet', () => {
+  const { Pressable } = jest.requireActual('react-native');
+  return {
+    ScenePickerSheet: ({ visible, onPick }: { visible: boolean; onPick: (s: string) => void }) =>
+      visible ? <Pressable testID="pick-cafe" onPress={() => onPick('cafe')} /> : null,
+  };
+});
 
 const state = () => useOutfitStore.getState().history.present;
 
@@ -77,8 +86,18 @@ describe('OutfitBuilder', () => {
     expect(state().watch).toBeUndefined();
   });
 
-  it('always shows Create my look', async () => {
+  it('Create my look opens the scene picker, then starts generating with the chosen scene', async () => {
     await render(<OutfitBuilder />);
-    expect(screen.getByRole('button', { name: 'Create my look' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('pick-cafe')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Create my look' }));
+    await fireEvent.press(screen.getByTestId('pick-cafe'));
+    const look = useLookStore.getState();
+    expect(look.spec?.scene).toBe('cafe');
+    expect(look.spec?.items.map((i) => i.type)).toEqual([
+      'crew-neck t-shirt',
+      'straight jeans',
+      'low-top sneakers',
+    ]);
+    expect(mockRouter.push).toHaveBeenCalledWith('/generating');
   });
 });

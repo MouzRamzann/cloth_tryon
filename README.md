@@ -81,6 +81,34 @@ Mannequin and garment art is data, not code: `assets/templates/**.json`, documen
   Skia renderer used on screen (recorded into an `SkPicture`), in previews and, from phase 4,
   in the lookbook composer.
 
+## Render flow (phase 4)
+
+Outfit builder → **Create my look** → scene picker (bottom sheet) → **Generating** →
+**Result**, where you can switch between Pinterest 2:3 (1000×1500), Instagram 4:5 (1080×1350)
+and Story 9:16 (1080×1920).
+
+- [src/lib/render/composeLookbook.ts](src/lib/render/composeLookbook.ts): the lookbook layout
+  (pure, unit-tested) and the Skia drawing. Left column 50%, padding 3%, soft edges; right column
+  rows hero (outer over top) / bag + bottom / up to 3 small accessories / shoes + overflow,
+  weighted 3.2 / 3.0 / 1.4 / 1.8; `@lookbook` credit bottom right. Choices the backend spec leaves
+  open are listed at the top of the file.
+- [src/lib/render/MockRenderProvider.ts](src/lib/render/MockRenderProvider.ts): works from the
+  `OutfitSpec` alone (like the backend will), waits ~2.5 s while reporting progress, renders a
+  512 px flat-lay per item (cached by item hash), composes the page and writes PNGs to
+  `<documents>/lookbooks/` with `expo-file-system`.
+- [src/lib/render/RemoteRenderProvider.ts](src/lib/render/RemoteRenderProvider.ts): stub that
+  POSTs `{ spec, spec_hash, format, quality }` to `EXPO_PUBLIC_RENDER_URL` and validates the same
+  result shape. Not used yet.
+- `npm run templates:preview` also writes sample lookbooks (`lookbook-*.png`) in all formats.
+
 ## Where the AI swap happens
 
-Arrives in phase 4: `src/lib/render/index.ts` picks the `RenderProvider` (mock today, remote later).
+**One line**, in [src/lib/render/index.ts](src/lib/render/index.ts):
+
+```ts
+export const renderProvider: RenderProvider = new MockRenderProvider({ … }); // today
+// export const renderProvider: RenderProvider = new RemoteRenderProvider();  // with the backend
+```
+
+Screens only ever call `renderProvider.render(spec, { format, quality, onProgress })`. Editing
+(colour, pattern, fit, item) never calls it, so editing never touches the network.

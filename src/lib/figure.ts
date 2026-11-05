@@ -22,9 +22,15 @@ const MAX_HEIGHT_SCALE = Math.max(...Object.values(HEIGHT_SCALE));
  * Maps figure coordinates onto a `width × height` canvas: centred, feet near the bottom, scaled
  * so the tallest option still fits. Height is applied around the feet; width grows a little too.
  */
-export function figurePlacement(width: number, height: number, heightScale = 1): Placement {
+export function figurePlacement(
+  width: number,
+  height: number,
+  heightScale = 1,
+  /** Horizontal viewBox units that must stay visible (420 = everything incl. wide sleeves). */
+  spanUnits = 420,
+): Placement {
   const contentH = (FIGURE.sole - FIGURE.top) * MAX_HEIGHT_SCALE + 24;
-  const scale = Math.min(width / 420, height / contentH);
+  const scale = Math.min(width / spanUnits, height / contentH);
   return {
     tx: width / 2 - FIGURE.centerX * scale,
     ty: height - 12 * scale - FIGURE.sole * scale,
@@ -63,6 +69,7 @@ export function garmentFillFor(
   garment: Pick<GarmentDef, 'accentRegions'>,
   fill: Fill,
   unitsPerTile?: number,
+  tilePx?: number,
 ): (regionId: string) => RegionFill {
   if (fill.type === 'solid') {
     const color = fill.color![1];
@@ -75,7 +82,7 @@ export function garmentFillFor(
   }
   let shader: RegionFill['shader'];
   return () => {
-    shader ??= fillShader(fill, unitsPerTile);
+    shader ??= fillShader(fill, unitsPerTile, tilePx);
     return { color: c0![1], shader };
   };
 }
