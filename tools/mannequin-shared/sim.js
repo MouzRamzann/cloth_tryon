@@ -15,8 +15,9 @@ import {
   SKIN_TONES,
   toSpecBody,
 } from '../../src/lib/body';
-import { blendMeasurements, bodyMetrics, measurements } from '../../src/lib/mannequin3d/body3d';
-import { createMannequin, poseFor } from '../../src/lib/mannequin3d/mannequin';
+import { bodyMetrics, measurements } from '../../src/lib/mannequin3d/body3d';
+import { createMannequin } from '../../src/lib/mannequin3d/mannequin';
+import { morphPose, MORPH_S as MORPH } from '../../src/lib/mannequin3d/pose';
 
 export const W = 1600;
 export const H = 900;
@@ -30,7 +31,6 @@ const C = {
   accent: '#A8532F',
 };
 const D2R = Math.PI / 180;
-const MORPH = 0.8;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const ease = (x) => {
   const k = clamp(x, 0, 1);
@@ -127,25 +127,6 @@ const viewAt = (t) => {
   }
   return { v, p, since };
 };
-
-/** Pose with a smooth morph from the previous config. */
-export function morphPose(prev, cfg, k) {
-  const a = poseFor(prev);
-  const b = poseFor(cfg);
-  const e = ease(k);
-  const sameShape = prev.presentation === cfg.presentation || e >= 1;
-  return {
-    ...b,
-    presentation: e < 0.5 ? a.presentation : b.presentation,
-    m: blendMeasurements(a.m, b.m, e),
-    heightScale: a.heightScale + (b.heightScale - a.heightScale) * e,
-    skin: '#' + new THREE.Color(a.skin).lerp(new THREE.Color(b.skin), e).getHexString(),
-    hairStyle: e < 0.5 ? a.hairStyle : b.hairStyle,
-    hairColor:
-      '#' + new THREE.Color(a.hairColor).lerp(new THREE.Color(b.hairColor), e).getHexString(),
-    _same: sameShape,
-  };
-}
 
 export function filmState(t) {
   const { cfg, prev, since } = cfgAt(t);
