@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { MannequinView } from '@/components/three/MannequinView';
+import { HumanView } from '@/components/three/HumanView';
 import { hairLabel } from '@/lib/body';
 import { useBodyStore } from '@/store/bodyStore';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
@@ -26,7 +26,7 @@ export function BodyBuilder() {
         </Text>
       </View>
       <View style={[styles.stage, { height: stageH }]} testID="mannequin-stage">
-        <MannequinView body={body} width={stageW} height={stageH} />
+        <HumanView body={body} width={stageW} height={stageH} />
       </View>
       <ScrollView style={styles.controls} contentContainerStyle={styles.controlsContent}>
         <BodyControls body={body} onChange={setBody} />

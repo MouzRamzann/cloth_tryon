@@ -42,3 +42,4 @@ yarn-error.*
 *-preview.png
 lookbook-*.png
 teardown-out/
+tools/human-preview/textures.gen.js

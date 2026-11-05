@@ -25,7 +25,8 @@ export type StudioOptions = {
 
 export const DEFAULT_CAMERA: StudioCamera = { az: 0.35, el: 0.06, d: 4.1, ty: 0.92 };
 
-export function createStudio(renderer: THREE.WebGLRenderer, opts: StudioOptions) {
+/** Lights, floor, plinth and camera around whatever you add to `stage`. */
+export function createStage(renderer: THREE.WebGLRenderer, opts: StudioOptions) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
@@ -77,21 +78,20 @@ export function createStudio(renderer: THREE.WebGLRenderer, opts: StudioOptions)
   plinth.receiveShadow = true;
   scene.add(plinth);
 
-  const mannequin = createMannequin();
-  mannequin.root.position.y = 0.03;
-  scene.add(mannequin.root);
+  const stage = new THREE.Group();
+  stage.position.y = 0.03;
+  scene.add(stage);
 
   return {
     scene,
     camera,
-    mannequin,
+    stage,
     resize(width: number, height: number) {
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
-    frame(pose: MannequinPose, cam: StudioCamera) {
-      mannequin.update(pose);
+    render(cam: StudioCamera) {
       camera.position.set(
         cam.d * Math.cos(cam.el) * Math.sin(cam.az),
         cam.ty + cam.d * Math.sin(cam.el),
@@ -101,10 +101,30 @@ export function createStudio(renderer: THREE.WebGLRenderer, opts: StudioOptions)
       renderer.render(scene, camera);
     },
     dispose() {
-      mannequin.dispose();
       floor.geometry.dispose();
       plinth.geometry.dispose();
       renderer.dispose();
+    },
+  };
+}
+
+export type Stage = ReturnType<typeof createStage>;
+
+/** The stage with the generated mannequin on it. */
+export function createStudio(renderer: THREE.WebGLRenderer, opts: StudioOptions) {
+  const st = createStage(renderer, opts);
+  const mannequin = createMannequin();
+  st.stage.add(mannequin.root);
+  return {
+    ...st,
+    mannequin,
+    frame(pose: MannequinPose, cam: StudioCamera) {
+      mannequin.update(pose);
+      st.render(cam);
+    },
+    dispose() {
+      mannequin.dispose();
+      st.dispose();
     },
   };
 }

@@ -5,7 +5,7 @@ import { DEFAULT_BODY } from '@/lib/body';
 import { useBodyStore } from '@/store/bodyStore';
 
 // The Skia canvas itself is covered by the template tests; here we test the controls.
-jest.mock('../three/MannequinView', () => ({ MannequinView: () => null }));
+jest.mock('../three/HumanView', () => ({ HumanView: () => null }));
 jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
 
 describe('BodyBuilder', () => {

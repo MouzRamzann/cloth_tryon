@@ -1,0 +1,84 @@
+{
+  "morphs": [
+    "woman_slim",
+    "woman_average",
+    "woman_curvy",
+    "woman_broad",
+    "man_slim",
+    "man_average",
+    "man_curvy",
+    "man_broad",
+    "person_slim",
+    "person_average",
+    "person_curvy",
+    "person_broad"
+  ],
+  "parts": [
+    "body",
+    "eyes",
+    "eyebrows",
+    "eyelashes",
+    "hair_crop",
+    "hair_wavy",
+    "hair_long",
+    "hair_curly"
+  ],
+  "stature": {
+    "woman_slim": 1.5915,
+    "woman_average": 1.5905,
+    "woman_curvy": 1.5905,
+    "woman_broad": 1.5905,
+    "man_slim": 1.7298,
+    "man_average": 1.7298,
+    "man_curvy": 1.7298,
+    "man_broad": 1.7298,
+    "person_slim": 1.6599,
+    "person_average": 1.6594,
+    "person_curvy": 1.6594,
+    "person_broad": 1.6594
+  },
+  "textures": {
+    "eyes": "textures/eyes.png",
+    "eyebrows": "textures/eyebrows.png",
+    "eyelashes": "textures/eyelashes.png",
+    "hair_crop": "textures/hair_crop.png",
+    "hair_wavy": "textures/hair_wavy.png",
+    "hair_long": "textures/hair_long.png",
+    "hair_curly": "textures/hair_curly.png"
+  },
+  "hair": {
+    "crop": "short02",
+    "wavy": "bob02",
+    "long": "long01",
+    "curly": "afro01"
+  },
+  "builds": {
+    "slim": {
+      "weight": 0.28,
+      "muscle": 0.42,
+      "proportions": 0.55
+    },
+    "average": {
+      "weight": 0.5,
+      "muscle": 0.5,
+      "proportions": 0.5
+    },
+    "curvy": {
+      "weight": 0.72,
+      "muscle": 0.42,
+      "proportions": 0.5,
+      "cupsize": 0.68
+    },
+    "broad": {
+      "weight": 0.62,
+      "muscle": 0.82,
+      "proportions": 0.5
+    }
+  },
+  "presentations": {
+    "woman": 0.0,
+    "man": 1.0,
+    "person": 0.5
+  },
+  "source": "MakeHuman (CC0) via MPFB"
+}
