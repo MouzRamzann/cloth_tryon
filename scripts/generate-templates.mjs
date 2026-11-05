@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { bodyTemplate } from '../src/lib/templates/generator/body.ts';
+import { allGarmentFiles } from '../src/lib/templates/generator/garments.ts';
 import { GEN_HAIR_STYLES, hairTemplate } from '../src/lib/templates/generator/hair.ts';
 import { GEN_BUILDS, GEN_PRESENTATIONS } from '../src/lib/templates/generator/measurements.ts';
 import { buildIndex } from './build-template-index.mjs';
@@ -30,7 +31,7 @@ function emit(relPath, template) {
     }
   }
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ ...template, author: AUTHOR }, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ ...template, author: AUTHOR })}\n`);
   written++;
 }
 
@@ -42,6 +43,8 @@ for (const presentation of GEN_PRESENTATIONS) {
 for (const style of GEN_HAIR_STYLES) {
   emit(`hair/${style}/any.json`, hairTemplate(style));
 }
+
+for (const { path, template } of allGarmentFiles()) emit(path, template);
 
 console.log(`templates: ${written} written, ${skipped} kept`);
 buildIndex();

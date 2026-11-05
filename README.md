@@ -68,6 +68,19 @@ Mannequin and garment art is data, not code: `assets/templates/**.json`, documen
 - `specHash(spec)` is SHA-256 (hex) of that JSON. The backend can reproduce it with
   `crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))`.
 
+## Outfit builder (phase 3)
+
+- Catalogue: [src/lib/catalog.ts](src/lib/catalog.ts). 17 items with spec `type` labels, fits,
+  accent regions for two-tone, and draw order.
+- Editing model: [src/lib/outfit.ts](src/lib/outfit.ts). Pure functions, with undo/redo in
+  [src/lib/history.ts](src/lib/history.ts). Nothing in the edit path touches the network.
+- Patterns: [src/lib/patterns.ts](src/lib/patterns.ts) describes the backend swatch tile rules
+  (768 px, 12/8/5 repeats). [src/lib/draw/patternTile.ts](src/lib/draw/patternTile.ts) renders
+  each tile once and repeats it as a Skia image shader (LRU cached).
+- Rendering: [src/lib/draw/drawFigure.ts](src/lib/draw/drawFigure.ts) is the single imperative
+  Skia renderer used on screen (recorded into an `SkPicture`), in previews and, from phase 4,
+  in the lookbook composer.
+
 ## Where the AI swap happens
 
 Arrives in phase 4: `src/lib/render/index.ts` picks the `RenderProvider` (mock today, remote later).

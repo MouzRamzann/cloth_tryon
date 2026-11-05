@@ -29,6 +29,7 @@ export type PreparedLine = {
   color: string;
   opacity: number;
   width?: number;
+  dash?: [number, number];
 };
 
 export type PreparedDrawing = {
@@ -38,6 +39,8 @@ export type PreparedDrawing = {
   lineArt: PreparedLine[];
   /** Union of every region path; useful for hit-testing and clipping. */
   silhouette: SkPath;
+  /** Union per region id. */
+  regionShapes: Map<string, SkPath>;
   /** Which layers have anything to draw (lets renderers skip empty passes). */
   layers: Record<Layer, boolean>;
 };
@@ -97,9 +100,18 @@ export function prepareDrawing(drawing: TemplateDrawing): PreparedDrawing {
     color: l.color,
     opacity: l.opacity ?? 1,
     width: l.width,
+    dash: l.dash,
   }));
 
-  const prepared = { viewBox: drawing.viewBox, regions, shading, lineArt, silhouette, layers };
+  const prepared = {
+    viewBox: drawing.viewBox,
+    regions,
+    shading,
+    lineArt,
+    silhouette,
+    regionShapes: regionUnion,
+    layers,
+  };
   cache.set(drawing, prepared);
   return prepared;
 }

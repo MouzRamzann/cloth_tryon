@@ -14,7 +14,7 @@ export function HomePlaceholder() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>Phase 2 · Body builder</Text>
+        <Text style={styles.eyebrow}>Phase 3 · Outfit builder</Text>
         <Text style={styles.title}>{APP_NAME}</Text>
         <Text style={styles.body}>
           Build an outfit on a mannequin and turn it into a lookbook image.
@@ -36,13 +36,17 @@ export function HomePlaceholder() {
         </Text>
       </View>
 
-      <Button label="Set up your body" onPress={() => router.push('/body')} />
+      <View style={styles.actions}>
+        <Button label="Build an outfit" onPress={() => router.push('/outfit')} />
+        <Button label="Set up your body" variant="secondary" onPress={() => router.push('/body')} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   header: { gap: spacing.sm, paddingTop: spacing.xl },
+  actions: { gap: spacing.md },
   eyebrow: { ...typography.caption, color: colors.textMuted, textTransform: 'uppercase' },
   title: { ...typography.display, color: colors.text },
   body: { ...typography.body, color: colors.textMuted },

@@ -2,6 +2,8 @@
  * @jest-environment @shopify/react-native-skia/jestEnv.js
  */
 import { BUILD_OPTIONS, HAIR_STYLES, PRESENTATION_OPTIONS } from '../../body';
+import { GARMENTS } from '../../catalog';
+import { allGarmentFiles } from '../generator/garments';
 import { templateSchema } from '../format';
 import { bodyTemplate } from '../generator/body';
 import { GEN_HAIR_STYLES, hairTemplate } from '../generator/hair';
@@ -29,10 +31,12 @@ describe('template assets', () => {
 
   it.each(keys)('%s has paths Skia can parse', (key) => {
     const t = templates.load(key)!;
-    const prepared = prepareDrawing(t.worn);
-    expect(prepared.regions.length).toBeGreaterThan(0);
-    expect(prepared.silhouette.isEmpty()).toBe(false);
-    if (t.flat) expect(prepareDrawing(t.flat).silhouette.isEmpty()).toBe(false);
+    for (const d of [t.worn, t.flat]) {
+      if (!d) continue;
+      const prepared = prepareDrawing(d);
+      expect(prepared.regions.length).toBeGreaterThan(0);
+      expect(prepared.silhouette.isEmpty()).toBe(false);
+    }
   });
 
   it('bodies stay inside the figure viewBox', () => {
@@ -52,6 +56,41 @@ describe('template assets', () => {
       prepareDrawing(templates.body('woman', b).worn).silhouette.getBounds().width;
     expect(w('broad')).toBeGreaterThan(w('average'));
     expect(w('average')).toBeGreaterThan(w('slim'));
+  });
+});
+
+describe('garment coverage', () => {
+  it('every garment resolves to its own file for every body and fit', () => {
+    for (const g of GARMENTS) {
+      const fits = g.fits.length ? g.fits.map((f) => f.id) : [undefined];
+      for (const fit of fits) {
+        for (const p of GEN_PRESENTATIONS) {
+          for (const b of GEN_BUILDS) {
+            const t = templates.garment(g.slot, g.id, p, b, fit);
+            if (g.perBody) expect([t.presentation, t.build]).toEqual([p, b]);
+            const ids = new Set(t.worn.regions.map((r) => r.id));
+            for (const accent of g.accentRegions) expect(ids).toContain(accent);
+          }
+        }
+        expect(templates.flat(g.slot, g.id, fit).flat).toBeDefined();
+      }
+    }
+  });
+
+  it('garments stay inside the figure viewBox', () => {
+    for (const g of GARMENTS) {
+      const fits = g.fits.length ? g.fits.map((f) => f.id) : [undefined];
+      for (const fit of fits) {
+        for (const p of GEN_PRESENTATIONS) {
+          const bounds = prepareDrawing(
+            templates.garment(g.slot, g.id, p, 'broad', fit).worn,
+          ).silhouette.getBounds();
+          expect(bounds.x).toBeGreaterThanOrEqual(0);
+          expect(bounds.x + bounds.width).toBeLessThanOrEqual(400);
+          expect(bounds.y + bounds.height).toBeLessThanOrEqual(1000);
+        }
+      }
+    }
   });
 });
 
@@ -78,6 +117,13 @@ describe('generator and app catalogue agree', () => {
       const file = TEMPLATE_FILES[`hair/${h}/any`]!() as { author?: string };
       if (file.author !== 'v0-generator') continue;
       expect(strip(file)).toEqual(strip(hairTemplate(h)));
+    }
+    for (const { path, template } of allGarmentFiles()) {
+      const load = TEMPLATE_FILES[path.replace(/\.json$/, '')];
+      expect(load).toBeDefined();
+      const file = load!() as { author?: string };
+      if (file.author !== 'v0-generator') continue;
+      expect(strip(file)).toEqual(strip(template));
     }
   });
 });

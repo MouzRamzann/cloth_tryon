@@ -42,7 +42,7 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "templates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-templates.mjs",
     "templates:index": "node scripts/build-template-index.mjs",
-    "templates:preview": "node scripts/preview-templates.mjs"
+    "templates:preview": "jest --testMatch '<rootDir>/previews/**/*.preview.js' --silent=false"
   },
   "private": true,
   "overrides": {

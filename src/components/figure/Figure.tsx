@@ -1,13 +1,12 @@
-import { Canvas, Group } from '@shopify/react-native-skia';
-import { memo } from 'react';
+import { Canvas, createPicture, Picture } from '@shopify/react-native-skia';
+import { memo, useMemo } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { figureTransform, type FigurePiece } from '@/lib/figure';
-
-import { DrawingLayer } from './DrawingLayer';
+import { applyPlacement, drawPieces, type Piece } from '@/lib/draw/drawFigure';
+import { figurePlacement } from '@/lib/figure';
 
 type Props = {
-  pieces: FigurePiece[];
+  pieces: readonly Piece[];
   width: number;
   height: number;
   /** Vertical scale for the body height option (1 = average). */
@@ -16,8 +15,8 @@ type Props = {
 };
 
 /**
- * Draws a stack of templates (body, garments, hair) in the shared figure viewBox.
- * All `back` layers are drawn first, then all `front` layers, in piece order.
+ * Draws a stack of templates (body, garments, hair). The whole figure is recorded into one
+ * SkPicture with the shared imperative renderer, so an edit re-records ~100 paths and nothing else.
  */
 export const Figure = memo(function Figure({
   pieces,
@@ -26,21 +25,19 @@ export const Figure = memo(function Figure({
   heightScale = 1,
   style,
 }: Props) {
-  const transform = figureTransform(width, height, heightScale);
+  const picture = useMemo(
+    () =>
+      createPicture((canvas) => {
+        canvas.save();
+        applyPlacement(canvas, figurePlacement(width, height, heightScale));
+        drawPieces(canvas, pieces);
+        canvas.restore();
+      }),
+    [pieces, width, height, heightScale],
+  );
   return (
     <Canvas style={[{ width, height }, style]}>
-      <Group transform={transform}>
-        {(['back', 'front'] as const).map((layer) =>
-          pieces.map((piece) => (
-            <DrawingLayer
-              key={`${layer}-${piece.key}`}
-              drawing={piece.drawing}
-              layer={layer}
-              fillFor={piece.fillFor}
-            />
-          )),
-        )}
-      </Group>
+      <Picture picture={picture} />
     </Canvas>
   );
 });

@@ -54,6 +54,8 @@ export const lineArtSchema = z.strictObject({
   opacity: z.number().min(0).max(1).optional(),
   /** Stroke width in viewBox units. Omit for a filled shape (e.g. a button). */
   width: z.number().positive().optional(),
+  /** Dash pattern `[on, off]` in viewBox units, e.g. for stitching. Strokes only. */
+  dash: z.tuple([z.number().positive(), z.number().positive()]).optional(),
 });
 
 export const drawingSchema = z.strictObject({
@@ -63,23 +65,25 @@ export const drawingSchema = z.strictObject({
   lineArt: z.array(lineArtSchema).default([]),
 });
 
-export const templateSchema = z.strictObject({
-  format: z.literal(TEMPLATE_FORMAT),
-  /** Template id, e.g. `crew-neck-tshirt`, `body-woman`, `hair-wavy`. */
-  id: z.string().min(1),
-  /** `body`, `hair`, or a spec slot (`top`, `outer`, …). */
-  kind: z.string().min(1),
-  /** Body build this file was drawn for, or `any`. */
-  build: z.string().min(1),
-  /** Body presentation this file was drawn for, or `any`. */
-  presentation: z.string().min(1),
-  /** Who made it. Only files by `v0-generator` are overwritten by `npm run templates`. */
-  author: z.string().optional(),
-  /** Worn version, drawn on the mannequin. */
-  worn: drawingSchema,
-  /** Flat-lay version, used in the lookbook's right column. Optional for bodies and hair. */
-  flat: drawingSchema.optional(),
-});
+export const templateSchema = z
+  .strictObject({
+    format: z.literal(TEMPLATE_FORMAT),
+    /** Template id, e.g. `crew-neck-tshirt`, `body-woman`, `hair-wavy`. */
+    id: z.string().min(1),
+    /** `body`, `hair`, or a spec slot (`top`, `outer`, …). */
+    kind: z.string().min(1),
+    /** Body build this file was drawn for, or `any`. */
+    build: z.string().min(1),
+    /** Body presentation this file was drawn for, or `any`. */
+    presentation: z.string().min(1),
+    /** Who made it. Only files by `v0-generator` are overwritten by `npm run templates`. */
+    author: z.string().optional(),
+    /** Worn version, drawn on the mannequin. */
+    worn: drawingSchema.optional(),
+    /** Flat-lay version, used in the lookbook's right column. */
+    flat: drawingSchema.optional(),
+  })
+  .refine((t) => t.worn || t.flat, { message: 'template needs `worn`, `flat` or both' });
 
 export type Layer = z.infer<typeof layerSchema>;
 export type TemplateRegion = z.infer<typeof regionSchema>;

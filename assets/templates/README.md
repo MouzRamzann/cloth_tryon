@@ -15,11 +15,23 @@ assets/templates/
   hair/<style>/any.json                     e.g. hair/wavy/any.json
   <slot>/<garment-id>/<build>.json          e.g. top/crew-neck-tshirt/average.json
   <slot>/<garment-id>/<presentation>-<build>.json   optional override, e.g. woman-curvy.json
+  <slot>/<garment-id>/<variant>.<fit>.json  optional per-fit art, e.g. woman-curvy.oversized.json
+  <slot>/<garment-id>/flat[.<fit>].json     flat-lay only (no `worn`), e.g. flat.oversized.json
 ```
 
-When drawing a garment for a body, the loader tries, in order:
-`<presentation>-<build>` → `<build>` → `average` → `any`. Bodies fall back to `average`, then to
-`man`. So a designer can start with one `average.json` per garment and add per-build files later.
+When drawing a garment for a body with a fit, the loader tries, in order:
+`<presentation>-<build>.<fit>` → `<build>.<fit>` → `average.<fit>` → `any.<fit>`, then the same
+names without the fit. Bodies fall back to `average`, then to `man`. So a designer can start with
+one `average.json` per garment (with both `worn` and `flat`) and add per-build or per-fit files
+later. Note that more specific files win: to replace generated v0 art for a garment, delete that
+garment's generated files or overwrite them.
+
+Flat-lays resolve `flat.<fit>` → `flat` → any file of that garment that has a `flat` drawing.
+
+The v0 generator writes per-fit worn art for all 12 bodies (man/woman/person × 4 builds), so
+fits are true variants rather than runtime stretching (stretching drags sleeves off the arms).
+Accessories with no fit choice use `<presentation>-<build>.json`, or `any.json` for caps and
+glasses.
 
 ## Coordinate space
 
@@ -69,8 +81,9 @@ A **drawing** has three layers, drawn in this order:
    Multiply (the default) darkens, so use grey for shadow. Screen with white gives highlights.
    `blur` is a Gaussian sigma in viewBox units. This is what makes fabric read as fabric.
 3. **`lineArt`**: seams, edges, zips, buttons. Never painted:
-   `{ "d": "…", "color": "#2A2420", "opacity"?: 0.5, "width"?: 1.4 }`. Give it a `width` for a
-   stroke, or omit `width` for a filled shape such as a button.
+   `{ "d": "…", "color": "#2A2420", "opacity"?: 0.5, "width"?: 1.4, "dash"?: [4, 3] }`. Give it a
+   `width` for a stroke, or omit `width` for a filled shape such as a button. `dash` makes a
+   dashed stroke (stitching).
 
 Any path entry (region path, shading or line art) may also carry:
 
@@ -82,15 +95,25 @@ Any path entry (region path, shading or line art) may also carry:
 
 ## Draw order on the mannequin
 
-Back pass: body → garments (outer last) → hair. Front pass: same order. The hair front layer
-therefore sits over collars, and long hair falls over the jacket.
+Order (see `DRAW_ORDER` in `src/lib/catalog.ts`): body → shoes → bottom → top → necklace →
+outer → watch → bag → hair → cap → glasses. Every `back` layer is drawn first in that order,
+then every `front` layer. So trouser hems cover shoe tops, the hair front layer sits over
+collars, long hair falls over the jacket, and a backpack's body (back layer) sits behind the
+torso while its straps (front layer) sit on top.
+
+Within a template, regions are drawn in file order. Garments draw `sleeves` after `body` so the
+arm hangs in front of the torso side.
+
+Paintable region ids are free-form, but the catalogue lists each garment's **accent regions**
+(`accentRegions` in `src/lib/catalog.ts`). A two-tone fill paints those with colour[1] and the
+rest with colour[0]. Items without accent regions get a half/half split instead.
 
 ## Workflow
 
 ```bash
 npm run templates          # regenerate v0 art (skips files whose author isn't v0-generator)
 npm run templates:index    # rebuild src/lib/templates/registry.generated.ts after adding files
-npm run templates:preview  # render a PNG contact sheet (template-preview.png) with CanvasKit
+npm run templates:preview  # render figure-preview.png and flat-preview.png with CanvasKit
 npm test                   # validates every file and checks all paths parse in Skia
 ```
 

@@ -2,6 +2,28 @@
 // Run `npm run templates:index` after adding or removing files in assets/templates.
 
 export const TEMPLATE_FILES: Record<string, () => unknown> = {
+  'bag/backpack/flat': () => require('../../../assets/templates/bag/backpack/flat.json'),
+  'bag/backpack/man-average': () =>
+    require('../../../assets/templates/bag/backpack/man-average.json'),
+  'bag/backpack/man-broad': () => require('../../../assets/templates/bag/backpack/man-broad.json'),
+  'bag/backpack/man-curvy': () => require('../../../assets/templates/bag/backpack/man-curvy.json'),
+  'bag/backpack/man-slim': () => require('../../../assets/templates/bag/backpack/man-slim.json'),
+  'bag/backpack/person-average': () =>
+    require('../../../assets/templates/bag/backpack/person-average.json'),
+  'bag/backpack/person-broad': () =>
+    require('../../../assets/templates/bag/backpack/person-broad.json'),
+  'bag/backpack/person-curvy': () =>
+    require('../../../assets/templates/bag/backpack/person-curvy.json'),
+  'bag/backpack/person-slim': () =>
+    require('../../../assets/templates/bag/backpack/person-slim.json'),
+  'bag/backpack/woman-average': () =>
+    require('../../../assets/templates/bag/backpack/woman-average.json'),
+  'bag/backpack/woman-broad': () =>
+    require('../../../assets/templates/bag/backpack/woman-broad.json'),
+  'bag/backpack/woman-curvy': () =>
+    require('../../../assets/templates/bag/backpack/woman-curvy.json'),
+  'bag/backpack/woman-slim': () =>
+    require('../../../assets/templates/bag/backpack/woman-slim.json'),
   'body/man/average': () => require('../../../assets/templates/body/man/average.json'),
   'body/man/broad': () => require('../../../assets/templates/body/man/broad.json'),
   'body/man/curvy': () => require('../../../assets/templates/body/man/curvy.json'),
@@ -14,8 +36,735 @@ export const TEMPLATE_FILES: Record<string, () => unknown> = {
   'body/woman/broad': () => require('../../../assets/templates/body/woman/broad.json'),
   'body/woman/curvy': () => require('../../../assets/templates/body/woman/curvy.json'),
   'body/woman/slim': () => require('../../../assets/templates/body/woman/slim.json'),
+  'bottom/cargo-pants/flat.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/flat.regular.json'),
+  'bottom/cargo-pants/flat.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/flat.relaxed.json'),
+  'bottom/cargo-pants/man-average.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-average.regular.json'),
+  'bottom/cargo-pants/man-average.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-average.relaxed.json'),
+  'bottom/cargo-pants/man-broad.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-broad.regular.json'),
+  'bottom/cargo-pants/man-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-broad.relaxed.json'),
+  'bottom/cargo-pants/man-curvy.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-curvy.regular.json'),
+  'bottom/cargo-pants/man-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-curvy.relaxed.json'),
+  'bottom/cargo-pants/man-slim.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-slim.regular.json'),
+  'bottom/cargo-pants/man-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/man-slim.relaxed.json'),
+  'bottom/cargo-pants/person-average.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-average.regular.json'),
+  'bottom/cargo-pants/person-average.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-average.relaxed.json'),
+  'bottom/cargo-pants/person-broad.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-broad.regular.json'),
+  'bottom/cargo-pants/person-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-broad.relaxed.json'),
+  'bottom/cargo-pants/person-curvy.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-curvy.regular.json'),
+  'bottom/cargo-pants/person-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-curvy.relaxed.json'),
+  'bottom/cargo-pants/person-slim.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-slim.regular.json'),
+  'bottom/cargo-pants/person-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/person-slim.relaxed.json'),
+  'bottom/cargo-pants/woman-average.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-average.regular.json'),
+  'bottom/cargo-pants/woman-average.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-average.relaxed.json'),
+  'bottom/cargo-pants/woman-broad.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-broad.regular.json'),
+  'bottom/cargo-pants/woman-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-broad.relaxed.json'),
+  'bottom/cargo-pants/woman-curvy.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-curvy.regular.json'),
+  'bottom/cargo-pants/woman-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-curvy.relaxed.json'),
+  'bottom/cargo-pants/woman-slim.regular': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-slim.regular.json'),
+  'bottom/cargo-pants/woman-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/cargo-pants/woman-slim.relaxed.json'),
+  'bottom/chinos/flat.regular': () =>
+    require('../../../assets/templates/bottom/chinos/flat.regular.json'),
+  'bottom/chinos/flat.slim': () =>
+    require('../../../assets/templates/bottom/chinos/flat.slim.json'),
+  'bottom/chinos/man-average.regular': () =>
+    require('../../../assets/templates/bottom/chinos/man-average.regular.json'),
+  'bottom/chinos/man-average.slim': () =>
+    require('../../../assets/templates/bottom/chinos/man-average.slim.json'),
+  'bottom/chinos/man-broad.regular': () =>
+    require('../../../assets/templates/bottom/chinos/man-broad.regular.json'),
+  'bottom/chinos/man-broad.slim': () =>
+    require('../../../assets/templates/bottom/chinos/man-broad.slim.json'),
+  'bottom/chinos/man-curvy.regular': () =>
+    require('../../../assets/templates/bottom/chinos/man-curvy.regular.json'),
+  'bottom/chinos/man-curvy.slim': () =>
+    require('../../../assets/templates/bottom/chinos/man-curvy.slim.json'),
+  'bottom/chinos/man-slim.regular': () =>
+    require('../../../assets/templates/bottom/chinos/man-slim.regular.json'),
+  'bottom/chinos/man-slim.slim': () =>
+    require('../../../assets/templates/bottom/chinos/man-slim.slim.json'),
+  'bottom/chinos/person-average.regular': () =>
+    require('../../../assets/templates/bottom/chinos/person-average.regular.json'),
+  'bottom/chinos/person-average.slim': () =>
+    require('../../../assets/templates/bottom/chinos/person-average.slim.json'),
+  'bottom/chinos/person-broad.regular': () =>
+    require('../../../assets/templates/bottom/chinos/person-broad.regular.json'),
+  'bottom/chinos/person-broad.slim': () =>
+    require('../../../assets/templates/bottom/chinos/person-broad.slim.json'),
+  'bottom/chinos/person-curvy.regular': () =>
+    require('../../../assets/templates/bottom/chinos/person-curvy.regular.json'),
+  'bottom/chinos/person-curvy.slim': () =>
+    require('../../../assets/templates/bottom/chinos/person-curvy.slim.json'),
+  'bottom/chinos/person-slim.regular': () =>
+    require('../../../assets/templates/bottom/chinos/person-slim.regular.json'),
+  'bottom/chinos/person-slim.slim': () =>
+    require('../../../assets/templates/bottom/chinos/person-slim.slim.json'),
+  'bottom/chinos/woman-average.regular': () =>
+    require('../../../assets/templates/bottom/chinos/woman-average.regular.json'),
+  'bottom/chinos/woman-average.slim': () =>
+    require('../../../assets/templates/bottom/chinos/woman-average.slim.json'),
+  'bottom/chinos/woman-broad.regular': () =>
+    require('../../../assets/templates/bottom/chinos/woman-broad.regular.json'),
+  'bottom/chinos/woman-broad.slim': () =>
+    require('../../../assets/templates/bottom/chinos/woman-broad.slim.json'),
+  'bottom/chinos/woman-curvy.regular': () =>
+    require('../../../assets/templates/bottom/chinos/woman-curvy.regular.json'),
+  'bottom/chinos/woman-curvy.slim': () =>
+    require('../../../assets/templates/bottom/chinos/woman-curvy.slim.json'),
+  'bottom/chinos/woman-slim.regular': () =>
+    require('../../../assets/templates/bottom/chinos/woman-slim.regular.json'),
+  'bottom/chinos/woman-slim.slim': () =>
+    require('../../../assets/templates/bottom/chinos/woman-slim.slim.json'),
+  'bottom/straight-jeans/flat.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/flat.relaxed.json'),
+  'bottom/straight-jeans/flat.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/flat.slim.json'),
+  'bottom/straight-jeans/flat.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/flat.straight.json'),
+  'bottom/straight-jeans/man-average.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-average.relaxed.json'),
+  'bottom/straight-jeans/man-average.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-average.slim.json'),
+  'bottom/straight-jeans/man-average.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-average.straight.json'),
+  'bottom/straight-jeans/man-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-broad.relaxed.json'),
+  'bottom/straight-jeans/man-broad.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-broad.slim.json'),
+  'bottom/straight-jeans/man-broad.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-broad.straight.json'),
+  'bottom/straight-jeans/man-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-curvy.relaxed.json'),
+  'bottom/straight-jeans/man-curvy.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-curvy.slim.json'),
+  'bottom/straight-jeans/man-curvy.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-curvy.straight.json'),
+  'bottom/straight-jeans/man-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-slim.relaxed.json'),
+  'bottom/straight-jeans/man-slim.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-slim.slim.json'),
+  'bottom/straight-jeans/man-slim.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/man-slim.straight.json'),
+  'bottom/straight-jeans/person-average.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-average.relaxed.json'),
+  'bottom/straight-jeans/person-average.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-average.slim.json'),
+  'bottom/straight-jeans/person-average.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-average.straight.json'),
+  'bottom/straight-jeans/person-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-broad.relaxed.json'),
+  'bottom/straight-jeans/person-broad.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-broad.slim.json'),
+  'bottom/straight-jeans/person-broad.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-broad.straight.json'),
+  'bottom/straight-jeans/person-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-curvy.relaxed.json'),
+  'bottom/straight-jeans/person-curvy.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-curvy.slim.json'),
+  'bottom/straight-jeans/person-curvy.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-curvy.straight.json'),
+  'bottom/straight-jeans/person-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-slim.relaxed.json'),
+  'bottom/straight-jeans/person-slim.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-slim.slim.json'),
+  'bottom/straight-jeans/person-slim.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/person-slim.straight.json'),
+  'bottom/straight-jeans/woman-average.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-average.relaxed.json'),
+  'bottom/straight-jeans/woman-average.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-average.slim.json'),
+  'bottom/straight-jeans/woman-average.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-average.straight.json'),
+  'bottom/straight-jeans/woman-broad.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-broad.relaxed.json'),
+  'bottom/straight-jeans/woman-broad.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-broad.slim.json'),
+  'bottom/straight-jeans/woman-broad.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-broad.straight.json'),
+  'bottom/straight-jeans/woman-curvy.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-curvy.relaxed.json'),
+  'bottom/straight-jeans/woman-curvy.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-curvy.slim.json'),
+  'bottom/straight-jeans/woman-curvy.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-curvy.straight.json'),
+  'bottom/straight-jeans/woman-slim.relaxed': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-slim.relaxed.json'),
+  'bottom/straight-jeans/woman-slim.slim': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-slim.slim.json'),
+  'bottom/straight-jeans/woman-slim.straight': () =>
+    require('../../../assets/templates/bottom/straight-jeans/woman-slim.straight.json'),
+  'cap/cap/any': () => require('../../../assets/templates/cap/cap/any.json'),
+  'cap/cap/flat': () => require('../../../assets/templates/cap/cap/flat.json'),
+  'glasses/sunglasses/any': () => require('../../../assets/templates/glasses/sunglasses/any.json'),
+  'glasses/sunglasses/flat': () =>
+    require('../../../assets/templates/glasses/sunglasses/flat.json'),
   'hair/crop/any': () => require('../../../assets/templates/hair/crop/any.json'),
   'hair/curly/any': () => require('../../../assets/templates/hair/curly/any.json'),
   'hair/long/any': () => require('../../../assets/templates/hair/long/any.json'),
   'hair/wavy/any': () => require('../../../assets/templates/hair/wavy/any.json'),
+  'necklace/chain-necklace/flat': () =>
+    require('../../../assets/templates/necklace/chain-necklace/flat.json'),
+  'necklace/chain-necklace/man-average': () =>
+    require('../../../assets/templates/necklace/chain-necklace/man-average.json'),
+  'necklace/chain-necklace/man-broad': () =>
+    require('../../../assets/templates/necklace/chain-necklace/man-broad.json'),
+  'necklace/chain-necklace/man-curvy': () =>
+    require('../../../assets/templates/necklace/chain-necklace/man-curvy.json'),
+  'necklace/chain-necklace/man-slim': () =>
+    require('../../../assets/templates/necklace/chain-necklace/man-slim.json'),
+  'necklace/chain-necklace/person-average': () =>
+    require('../../../assets/templates/necklace/chain-necklace/person-average.json'),
+  'necklace/chain-necklace/person-broad': () =>
+    require('../../../assets/templates/necklace/chain-necklace/person-broad.json'),
+  'necklace/chain-necklace/person-curvy': () =>
+    require('../../../assets/templates/necklace/chain-necklace/person-curvy.json'),
+  'necklace/chain-necklace/person-slim': () =>
+    require('../../../assets/templates/necklace/chain-necklace/person-slim.json'),
+  'necklace/chain-necklace/woman-average': () =>
+    require('../../../assets/templates/necklace/chain-necklace/woman-average.json'),
+  'necklace/chain-necklace/woman-broad': () =>
+    require('../../../assets/templates/necklace/chain-necklace/woman-broad.json'),
+  'necklace/chain-necklace/woman-curvy': () =>
+    require('../../../assets/templates/necklace/chain-necklace/woman-curvy.json'),
+  'necklace/chain-necklace/woman-slim': () =>
+    require('../../../assets/templates/necklace/chain-necklace/woman-slim.json'),
+  'outer/bomber-jacket/flat.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/flat.oversized.json'),
+  'outer/bomber-jacket/flat.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/flat.regular.json'),
+  'outer/bomber-jacket/man-average.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-average.oversized.json'),
+  'outer/bomber-jacket/man-average.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-average.regular.json'),
+  'outer/bomber-jacket/man-broad.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-broad.oversized.json'),
+  'outer/bomber-jacket/man-broad.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-broad.regular.json'),
+  'outer/bomber-jacket/man-curvy.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-curvy.oversized.json'),
+  'outer/bomber-jacket/man-curvy.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-curvy.regular.json'),
+  'outer/bomber-jacket/man-slim.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-slim.oversized.json'),
+  'outer/bomber-jacket/man-slim.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/man-slim.regular.json'),
+  'outer/bomber-jacket/person-average.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-average.oversized.json'),
+  'outer/bomber-jacket/person-average.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-average.regular.json'),
+  'outer/bomber-jacket/person-broad.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-broad.oversized.json'),
+  'outer/bomber-jacket/person-broad.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-broad.regular.json'),
+  'outer/bomber-jacket/person-curvy.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-curvy.oversized.json'),
+  'outer/bomber-jacket/person-curvy.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-curvy.regular.json'),
+  'outer/bomber-jacket/person-slim.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-slim.oversized.json'),
+  'outer/bomber-jacket/person-slim.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/person-slim.regular.json'),
+  'outer/bomber-jacket/woman-average.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-average.oversized.json'),
+  'outer/bomber-jacket/woman-average.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-average.regular.json'),
+  'outer/bomber-jacket/woman-broad.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-broad.oversized.json'),
+  'outer/bomber-jacket/woman-broad.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-broad.regular.json'),
+  'outer/bomber-jacket/woman-curvy.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-curvy.oversized.json'),
+  'outer/bomber-jacket/woman-curvy.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-curvy.regular.json'),
+  'outer/bomber-jacket/woman-slim.oversized': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-slim.oversized.json'),
+  'outer/bomber-jacket/woman-slim.regular': () =>
+    require('../../../assets/templates/outer/bomber-jacket/woman-slim.regular.json'),
+  'outer/overshirt/flat.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/flat.oversized.json'),
+  'outer/overshirt/flat.regular': () =>
+    require('../../../assets/templates/outer/overshirt/flat.regular.json'),
+  'outer/overshirt/man-average.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/man-average.oversized.json'),
+  'outer/overshirt/man-average.regular': () =>
+    require('../../../assets/templates/outer/overshirt/man-average.regular.json'),
+  'outer/overshirt/man-broad.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/man-broad.oversized.json'),
+  'outer/overshirt/man-broad.regular': () =>
+    require('../../../assets/templates/outer/overshirt/man-broad.regular.json'),
+  'outer/overshirt/man-curvy.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/man-curvy.oversized.json'),
+  'outer/overshirt/man-curvy.regular': () =>
+    require('../../../assets/templates/outer/overshirt/man-curvy.regular.json'),
+  'outer/overshirt/man-slim.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/man-slim.oversized.json'),
+  'outer/overshirt/man-slim.regular': () =>
+    require('../../../assets/templates/outer/overshirt/man-slim.regular.json'),
+  'outer/overshirt/person-average.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/person-average.oversized.json'),
+  'outer/overshirt/person-average.regular': () =>
+    require('../../../assets/templates/outer/overshirt/person-average.regular.json'),
+  'outer/overshirt/person-broad.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/person-broad.oversized.json'),
+  'outer/overshirt/person-broad.regular': () =>
+    require('../../../assets/templates/outer/overshirt/person-broad.regular.json'),
+  'outer/overshirt/person-curvy.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/person-curvy.oversized.json'),
+  'outer/overshirt/person-curvy.regular': () =>
+    require('../../../assets/templates/outer/overshirt/person-curvy.regular.json'),
+  'outer/overshirt/person-slim.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/person-slim.oversized.json'),
+  'outer/overshirt/person-slim.regular': () =>
+    require('../../../assets/templates/outer/overshirt/person-slim.regular.json'),
+  'outer/overshirt/woman-average.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/woman-average.oversized.json'),
+  'outer/overshirt/woman-average.regular': () =>
+    require('../../../assets/templates/outer/overshirt/woman-average.regular.json'),
+  'outer/overshirt/woman-broad.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/woman-broad.oversized.json'),
+  'outer/overshirt/woman-broad.regular': () =>
+    require('../../../assets/templates/outer/overshirt/woman-broad.regular.json'),
+  'outer/overshirt/woman-curvy.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/woman-curvy.oversized.json'),
+  'outer/overshirt/woman-curvy.regular': () =>
+    require('../../../assets/templates/outer/overshirt/woman-curvy.regular.json'),
+  'outer/overshirt/woman-slim.oversized': () =>
+    require('../../../assets/templates/outer/overshirt/woman-slim.oversized.json'),
+  'outer/overshirt/woman-slim.regular': () =>
+    require('../../../assets/templates/outer/overshirt/woman-slim.regular.json'),
+  'outer/zip-up-hoodie/flat.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/flat.oversized.json'),
+  'outer/zip-up-hoodie/flat.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/flat.regular.json'),
+  'outer/zip-up-hoodie/man-average.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-average.oversized.json'),
+  'outer/zip-up-hoodie/man-average.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-average.regular.json'),
+  'outer/zip-up-hoodie/man-broad.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-broad.oversized.json'),
+  'outer/zip-up-hoodie/man-broad.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-broad.regular.json'),
+  'outer/zip-up-hoodie/man-curvy.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-curvy.oversized.json'),
+  'outer/zip-up-hoodie/man-curvy.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-curvy.regular.json'),
+  'outer/zip-up-hoodie/man-slim.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-slim.oversized.json'),
+  'outer/zip-up-hoodie/man-slim.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/man-slim.regular.json'),
+  'outer/zip-up-hoodie/person-average.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-average.oversized.json'),
+  'outer/zip-up-hoodie/person-average.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-average.regular.json'),
+  'outer/zip-up-hoodie/person-broad.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-broad.oversized.json'),
+  'outer/zip-up-hoodie/person-broad.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-broad.regular.json'),
+  'outer/zip-up-hoodie/person-curvy.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-curvy.oversized.json'),
+  'outer/zip-up-hoodie/person-curvy.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-curvy.regular.json'),
+  'outer/zip-up-hoodie/person-slim.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-slim.oversized.json'),
+  'outer/zip-up-hoodie/person-slim.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/person-slim.regular.json'),
+  'outer/zip-up-hoodie/woman-average.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-average.oversized.json'),
+  'outer/zip-up-hoodie/woman-average.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-average.regular.json'),
+  'outer/zip-up-hoodie/woman-broad.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-broad.oversized.json'),
+  'outer/zip-up-hoodie/woman-broad.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-broad.regular.json'),
+  'outer/zip-up-hoodie/woman-curvy.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-curvy.oversized.json'),
+  'outer/zip-up-hoodie/woman-curvy.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-curvy.regular.json'),
+  'outer/zip-up-hoodie/woman-slim.oversized': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-slim.oversized.json'),
+  'outer/zip-up-hoodie/woman-slim.regular': () =>
+    require('../../../assets/templates/outer/zip-up-hoodie/woman-slim.regular.json'),
+  'shoes/boots/flat.chunky': () =>
+    require('../../../assets/templates/shoes/boots/flat.chunky.json'),
+  'shoes/boots/flat.regular': () =>
+    require('../../../assets/templates/shoes/boots/flat.regular.json'),
+  'shoes/boots/man-average.chunky': () =>
+    require('../../../assets/templates/shoes/boots/man-average.chunky.json'),
+  'shoes/boots/man-average.regular': () =>
+    require('../../../assets/templates/shoes/boots/man-average.regular.json'),
+  'shoes/boots/man-broad.chunky': () =>
+    require('../../../assets/templates/shoes/boots/man-broad.chunky.json'),
+  'shoes/boots/man-broad.regular': () =>
+    require('../../../assets/templates/shoes/boots/man-broad.regular.json'),
+  'shoes/boots/man-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/boots/man-curvy.chunky.json'),
+  'shoes/boots/man-curvy.regular': () =>
+    require('../../../assets/templates/shoes/boots/man-curvy.regular.json'),
+  'shoes/boots/man-slim.chunky': () =>
+    require('../../../assets/templates/shoes/boots/man-slim.chunky.json'),
+  'shoes/boots/man-slim.regular': () =>
+    require('../../../assets/templates/shoes/boots/man-slim.regular.json'),
+  'shoes/boots/person-average.chunky': () =>
+    require('../../../assets/templates/shoes/boots/person-average.chunky.json'),
+  'shoes/boots/person-average.regular': () =>
+    require('../../../assets/templates/shoes/boots/person-average.regular.json'),
+  'shoes/boots/person-broad.chunky': () =>
+    require('../../../assets/templates/shoes/boots/person-broad.chunky.json'),
+  'shoes/boots/person-broad.regular': () =>
+    require('../../../assets/templates/shoes/boots/person-broad.regular.json'),
+  'shoes/boots/person-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/boots/person-curvy.chunky.json'),
+  'shoes/boots/person-curvy.regular': () =>
+    require('../../../assets/templates/shoes/boots/person-curvy.regular.json'),
+  'shoes/boots/person-slim.chunky': () =>
+    require('../../../assets/templates/shoes/boots/person-slim.chunky.json'),
+  'shoes/boots/person-slim.regular': () =>
+    require('../../../assets/templates/shoes/boots/person-slim.regular.json'),
+  'shoes/boots/woman-average.chunky': () =>
+    require('../../../assets/templates/shoes/boots/woman-average.chunky.json'),
+  'shoes/boots/woman-average.regular': () =>
+    require('../../../assets/templates/shoes/boots/woman-average.regular.json'),
+  'shoes/boots/woman-broad.chunky': () =>
+    require('../../../assets/templates/shoes/boots/woman-broad.chunky.json'),
+  'shoes/boots/woman-broad.regular': () =>
+    require('../../../assets/templates/shoes/boots/woman-broad.regular.json'),
+  'shoes/boots/woman-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/boots/woman-curvy.chunky.json'),
+  'shoes/boots/woman-curvy.regular': () =>
+    require('../../../assets/templates/shoes/boots/woman-curvy.regular.json'),
+  'shoes/boots/woman-slim.chunky': () =>
+    require('../../../assets/templates/shoes/boots/woman-slim.chunky.json'),
+  'shoes/boots/woman-slim.regular': () =>
+    require('../../../assets/templates/shoes/boots/woman-slim.regular.json'),
+  'shoes/loafers/flat.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/flat.chunky.json'),
+  'shoes/loafers/flat.regular': () =>
+    require('../../../assets/templates/shoes/loafers/flat.regular.json'),
+  'shoes/loafers/man-average.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/man-average.chunky.json'),
+  'shoes/loafers/man-average.regular': () =>
+    require('../../../assets/templates/shoes/loafers/man-average.regular.json'),
+  'shoes/loafers/man-broad.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/man-broad.chunky.json'),
+  'shoes/loafers/man-broad.regular': () =>
+    require('../../../assets/templates/shoes/loafers/man-broad.regular.json'),
+  'shoes/loafers/man-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/man-curvy.chunky.json'),
+  'shoes/loafers/man-curvy.regular': () =>
+    require('../../../assets/templates/shoes/loafers/man-curvy.regular.json'),
+  'shoes/loafers/man-slim.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/man-slim.chunky.json'),
+  'shoes/loafers/man-slim.regular': () =>
+    require('../../../assets/templates/shoes/loafers/man-slim.regular.json'),
+  'shoes/loafers/person-average.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/person-average.chunky.json'),
+  'shoes/loafers/person-average.regular': () =>
+    require('../../../assets/templates/shoes/loafers/person-average.regular.json'),
+  'shoes/loafers/person-broad.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/person-broad.chunky.json'),
+  'shoes/loafers/person-broad.regular': () =>
+    require('../../../assets/templates/shoes/loafers/person-broad.regular.json'),
+  'shoes/loafers/person-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/person-curvy.chunky.json'),
+  'shoes/loafers/person-curvy.regular': () =>
+    require('../../../assets/templates/shoes/loafers/person-curvy.regular.json'),
+  'shoes/loafers/person-slim.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/person-slim.chunky.json'),
+  'shoes/loafers/person-slim.regular': () =>
+    require('../../../assets/templates/shoes/loafers/person-slim.regular.json'),
+  'shoes/loafers/woman-average.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/woman-average.chunky.json'),
+  'shoes/loafers/woman-average.regular': () =>
+    require('../../../assets/templates/shoes/loafers/woman-average.regular.json'),
+  'shoes/loafers/woman-broad.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/woman-broad.chunky.json'),
+  'shoes/loafers/woman-broad.regular': () =>
+    require('../../../assets/templates/shoes/loafers/woman-broad.regular.json'),
+  'shoes/loafers/woman-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/woman-curvy.chunky.json'),
+  'shoes/loafers/woman-curvy.regular': () =>
+    require('../../../assets/templates/shoes/loafers/woman-curvy.regular.json'),
+  'shoes/loafers/woman-slim.chunky': () =>
+    require('../../../assets/templates/shoes/loafers/woman-slim.chunky.json'),
+  'shoes/loafers/woman-slim.regular': () =>
+    require('../../../assets/templates/shoes/loafers/woman-slim.regular.json'),
+  'shoes/low-top-sneakers/flat.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/flat.chunky.json'),
+  'shoes/low-top-sneakers/flat.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/flat.regular.json'),
+  'shoes/low-top-sneakers/man-average.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-average.chunky.json'),
+  'shoes/low-top-sneakers/man-average.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-average.regular.json'),
+  'shoes/low-top-sneakers/man-broad.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-broad.chunky.json'),
+  'shoes/low-top-sneakers/man-broad.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-broad.regular.json'),
+  'shoes/low-top-sneakers/man-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-curvy.chunky.json'),
+  'shoes/low-top-sneakers/man-curvy.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-curvy.regular.json'),
+  'shoes/low-top-sneakers/man-slim.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-slim.chunky.json'),
+  'shoes/low-top-sneakers/man-slim.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/man-slim.regular.json'),
+  'shoes/low-top-sneakers/person-average.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-average.chunky.json'),
+  'shoes/low-top-sneakers/person-average.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-average.regular.json'),
+  'shoes/low-top-sneakers/person-broad.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-broad.chunky.json'),
+  'shoes/low-top-sneakers/person-broad.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-broad.regular.json'),
+  'shoes/low-top-sneakers/person-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-curvy.chunky.json'),
+  'shoes/low-top-sneakers/person-curvy.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-curvy.regular.json'),
+  'shoes/low-top-sneakers/person-slim.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-slim.chunky.json'),
+  'shoes/low-top-sneakers/person-slim.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/person-slim.regular.json'),
+  'shoes/low-top-sneakers/woman-average.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-average.chunky.json'),
+  'shoes/low-top-sneakers/woman-average.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-average.regular.json'),
+  'shoes/low-top-sneakers/woman-broad.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-broad.chunky.json'),
+  'shoes/low-top-sneakers/woman-broad.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-broad.regular.json'),
+  'shoes/low-top-sneakers/woman-curvy.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-curvy.chunky.json'),
+  'shoes/low-top-sneakers/woman-curvy.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-curvy.regular.json'),
+  'shoes/low-top-sneakers/woman-slim.chunky': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-slim.chunky.json'),
+  'shoes/low-top-sneakers/woman-slim.regular': () =>
+    require('../../../assets/templates/shoes/low-top-sneakers/woman-slim.regular.json'),
+  'top/camp-collar-shirt/flat.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/flat.regular.json'),
+  'top/camp-collar-shirt/flat.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/flat.relaxed.json'),
+  'top/camp-collar-shirt/man-average.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-average.regular.json'),
+  'top/camp-collar-shirt/man-average.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-average.relaxed.json'),
+  'top/camp-collar-shirt/man-broad.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-broad.regular.json'),
+  'top/camp-collar-shirt/man-broad.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-broad.relaxed.json'),
+  'top/camp-collar-shirt/man-curvy.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-curvy.regular.json'),
+  'top/camp-collar-shirt/man-curvy.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-curvy.relaxed.json'),
+  'top/camp-collar-shirt/man-slim.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-slim.regular.json'),
+  'top/camp-collar-shirt/man-slim.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/man-slim.relaxed.json'),
+  'top/camp-collar-shirt/person-average.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-average.regular.json'),
+  'top/camp-collar-shirt/person-average.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-average.relaxed.json'),
+  'top/camp-collar-shirt/person-broad.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-broad.regular.json'),
+  'top/camp-collar-shirt/person-broad.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-broad.relaxed.json'),
+  'top/camp-collar-shirt/person-curvy.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-curvy.regular.json'),
+  'top/camp-collar-shirt/person-curvy.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-curvy.relaxed.json'),
+  'top/camp-collar-shirt/person-slim.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-slim.regular.json'),
+  'top/camp-collar-shirt/person-slim.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/person-slim.relaxed.json'),
+  'top/camp-collar-shirt/woman-average.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-average.regular.json'),
+  'top/camp-collar-shirt/woman-average.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-average.relaxed.json'),
+  'top/camp-collar-shirt/woman-broad.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-broad.regular.json'),
+  'top/camp-collar-shirt/woman-broad.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-broad.relaxed.json'),
+  'top/camp-collar-shirt/woman-curvy.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-curvy.regular.json'),
+  'top/camp-collar-shirt/woman-curvy.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-curvy.relaxed.json'),
+  'top/camp-collar-shirt/woman-slim.regular': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-slim.regular.json'),
+  'top/camp-collar-shirt/woman-slim.relaxed': () =>
+    require('../../../assets/templates/top/camp-collar-shirt/woman-slim.relaxed.json'),
+  'top/crew-neck-tshirt/flat.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/flat.oversized.json'),
+  'top/crew-neck-tshirt/flat.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/flat.regular.json'),
+  'top/crew-neck-tshirt/flat.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/flat.slim.json'),
+  'top/crew-neck-tshirt/man-average.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-average.oversized.json'),
+  'top/crew-neck-tshirt/man-average.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-average.regular.json'),
+  'top/crew-neck-tshirt/man-average.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-average.slim.json'),
+  'top/crew-neck-tshirt/man-broad.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-broad.oversized.json'),
+  'top/crew-neck-tshirt/man-broad.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-broad.regular.json'),
+  'top/crew-neck-tshirt/man-broad.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-broad.slim.json'),
+  'top/crew-neck-tshirt/man-curvy.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-curvy.oversized.json'),
+  'top/crew-neck-tshirt/man-curvy.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-curvy.regular.json'),
+  'top/crew-neck-tshirt/man-curvy.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-curvy.slim.json'),
+  'top/crew-neck-tshirt/man-slim.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-slim.oversized.json'),
+  'top/crew-neck-tshirt/man-slim.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-slim.regular.json'),
+  'top/crew-neck-tshirt/man-slim.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/man-slim.slim.json'),
+  'top/crew-neck-tshirt/person-average.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-average.oversized.json'),
+  'top/crew-neck-tshirt/person-average.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-average.regular.json'),
+  'top/crew-neck-tshirt/person-average.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-average.slim.json'),
+  'top/crew-neck-tshirt/person-broad.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-broad.oversized.json'),
+  'top/crew-neck-tshirt/person-broad.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-broad.regular.json'),
+  'top/crew-neck-tshirt/person-broad.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-broad.slim.json'),
+  'top/crew-neck-tshirt/person-curvy.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-curvy.oversized.json'),
+  'top/crew-neck-tshirt/person-curvy.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-curvy.regular.json'),
+  'top/crew-neck-tshirt/person-curvy.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-curvy.slim.json'),
+  'top/crew-neck-tshirt/person-slim.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-slim.oversized.json'),
+  'top/crew-neck-tshirt/person-slim.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-slim.regular.json'),
+  'top/crew-neck-tshirt/person-slim.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/person-slim.slim.json'),
+  'top/crew-neck-tshirt/woman-average.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-average.oversized.json'),
+  'top/crew-neck-tshirt/woman-average.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-average.regular.json'),
+  'top/crew-neck-tshirt/woman-average.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-average.slim.json'),
+  'top/crew-neck-tshirt/woman-broad.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-broad.oversized.json'),
+  'top/crew-neck-tshirt/woman-broad.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-broad.regular.json'),
+  'top/crew-neck-tshirt/woman-broad.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-broad.slim.json'),
+  'top/crew-neck-tshirt/woman-curvy.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-curvy.oversized.json'),
+  'top/crew-neck-tshirt/woman-curvy.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-curvy.regular.json'),
+  'top/crew-neck-tshirt/woman-curvy.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-curvy.slim.json'),
+  'top/crew-neck-tshirt/woman-slim.oversized': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-slim.oversized.json'),
+  'top/crew-neck-tshirt/woman-slim.regular': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-slim.regular.json'),
+  'top/crew-neck-tshirt/woman-slim.slim': () =>
+    require('../../../assets/templates/top/crew-neck-tshirt/woman-slim.slim.json'),
+  'top/tank-top/flat.regular': () =>
+    require('../../../assets/templates/top/tank-top/flat.regular.json'),
+  'top/tank-top/flat.slim': () => require('../../../assets/templates/top/tank-top/flat.slim.json'),
+  'top/tank-top/man-average.regular': () =>
+    require('../../../assets/templates/top/tank-top/man-average.regular.json'),
+  'top/tank-top/man-average.slim': () =>
+    require('../../../assets/templates/top/tank-top/man-average.slim.json'),
+  'top/tank-top/man-broad.regular': () =>
+    require('../../../assets/templates/top/tank-top/man-broad.regular.json'),
+  'top/tank-top/man-broad.slim': () =>
+    require('../../../assets/templates/top/tank-top/man-broad.slim.json'),
+  'top/tank-top/man-curvy.regular': () =>
+    require('../../../assets/templates/top/tank-top/man-curvy.regular.json'),
+  'top/tank-top/man-curvy.slim': () =>
+    require('../../../assets/templates/top/tank-top/man-curvy.slim.json'),
+  'top/tank-top/man-slim.regular': () =>
+    require('../../../assets/templates/top/tank-top/man-slim.regular.json'),
+  'top/tank-top/man-slim.slim': () =>
+    require('../../../assets/templates/top/tank-top/man-slim.slim.json'),
+  'top/tank-top/person-average.regular': () =>
+    require('../../../assets/templates/top/tank-top/person-average.regular.json'),
+  'top/tank-top/person-average.slim': () =>
+    require('../../../assets/templates/top/tank-top/person-average.slim.json'),
+  'top/tank-top/person-broad.regular': () =>
+    require('../../../assets/templates/top/tank-top/person-broad.regular.json'),
+  'top/tank-top/person-broad.slim': () =>
+    require('../../../assets/templates/top/tank-top/person-broad.slim.json'),
+  'top/tank-top/person-curvy.regular': () =>
+    require('../../../assets/templates/top/tank-top/person-curvy.regular.json'),
+  'top/tank-top/person-curvy.slim': () =>
+    require('../../../assets/templates/top/tank-top/person-curvy.slim.json'),
+  'top/tank-top/person-slim.regular': () =>
+    require('../../../assets/templates/top/tank-top/person-slim.regular.json'),
+  'top/tank-top/person-slim.slim': () =>
+    require('../../../assets/templates/top/tank-top/person-slim.slim.json'),
+  'top/tank-top/woman-average.regular': () =>
+    require('../../../assets/templates/top/tank-top/woman-average.regular.json'),
+  'top/tank-top/woman-average.slim': () =>
+    require('../../../assets/templates/top/tank-top/woman-average.slim.json'),
+  'top/tank-top/woman-broad.regular': () =>
+    require('../../../assets/templates/top/tank-top/woman-broad.regular.json'),
+  'top/tank-top/woman-broad.slim': () =>
+    require('../../../assets/templates/top/tank-top/woman-broad.slim.json'),
+  'top/tank-top/woman-curvy.regular': () =>
+    require('../../../assets/templates/top/tank-top/woman-curvy.regular.json'),
+  'top/tank-top/woman-curvy.slim': () =>
+    require('../../../assets/templates/top/tank-top/woman-curvy.slim.json'),
+  'top/tank-top/woman-slim.regular': () =>
+    require('../../../assets/templates/top/tank-top/woman-slim.regular.json'),
+  'top/tank-top/woman-slim.slim': () =>
+    require('../../../assets/templates/top/tank-top/woman-slim.slim.json'),
+  'watch/watch/flat': () => require('../../../assets/templates/watch/watch/flat.json'),
+  'watch/watch/man-average': () =>
+    require('../../../assets/templates/watch/watch/man-average.json'),
+  'watch/watch/man-broad': () => require('../../../assets/templates/watch/watch/man-broad.json'),
+  'watch/watch/man-curvy': () => require('../../../assets/templates/watch/watch/man-curvy.json'),
+  'watch/watch/man-slim': () => require('../../../assets/templates/watch/watch/man-slim.json'),
+  'watch/watch/person-average': () =>
+    require('../../../assets/templates/watch/watch/person-average.json'),
+  'watch/watch/person-broad': () =>
+    require('../../../assets/templates/watch/watch/person-broad.json'),
+  'watch/watch/person-curvy': () =>
+    require('../../../assets/templates/watch/watch/person-curvy.json'),
+  'watch/watch/person-slim': () =>
+    require('../../../assets/templates/watch/watch/person-slim.json'),
+  'watch/watch/woman-average': () =>
+    require('../../../assets/templates/watch/watch/woman-average.json'),
+  'watch/watch/woman-broad': () =>
+    require('../../../assets/templates/watch/watch/woman-broad.json'),
+  'watch/watch/woman-curvy': () =>
+    require('../../../assets/templates/watch/watch/woman-curvy.json'),
+  'watch/watch/woman-slim': () => require('../../../assets/templates/watch/watch/woman-slim.json'),
 };
