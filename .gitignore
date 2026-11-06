@@ -43,3 +43,4 @@ yarn-error.*
 lookbook-*.png
 teardown-out/
 tools/human-preview/textures.gen.js
+__pycache__/
