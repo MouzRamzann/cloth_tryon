@@ -153,7 +153,12 @@ def make_human(presentation, macro_over=None, targets=None, with_parts=True):
             objs[f"hair_{style}"] = HumanService.add_mhclo_asset(
                 find_mhclo("hair", name), body, asset_type="Hair", subdiv_levels=0, set_up_rigging=True)
     pose_arms(rig)
+    global LAST_RIG
+    LAST_RIG = rig
     return objs
+
+
+LAST_RIG = None
 
 
 def coords_of(obj):
@@ -180,6 +185,85 @@ def torso_mask(obj):
     out = [max(0.0, 1.0 - 2.0 * sum(g.weight for g in v.groups if g.group in arm_groups)) for v in mesh.vertices]
     ev.to_mesh_clear()
     return out
+
+
+# Per-vertex body part (by dominant rig bone group) and position along the part, used by the app to
+# cut garments: sleeves, hems and cuffs land in the same place on every body.
+PART_IDS = {"torso": 0, "neck": 1, "head": 2, "upperarm": 3, "lowerarm": 4, "hand": 5, "upperleg": 6, "lowerleg": 7, "foot": 8}
+HEAD_BONES = ("head", "jaw", "eye", "oculi", "orbicularis", "oris", "levator", "risorius", "temporalis", "tongue", "special")
+
+
+def bone_category(name):
+    n = name.lower()
+    if n.startswith(HEAD_BONES):
+        return "head"
+    for prefix, cat in (("neck", "neck"), ("upperarm", "upperarm"), ("lowerarm", "lowerarm"), ("wrist", "hand"),
+                        ("metacarpal", "hand"), ("finger", "hand"), ("upperleg", "upperleg"), ("lowerleg", "lowerleg"),
+                        ("foot", "foot"), ("toe", "foot")):
+        if n.startswith(prefix):
+            return cat
+    return "torso"
+
+
+def part_attributes(obj, rig):
+    from mathutils import Vector
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    mesh = ev.to_mesh(preserve_all_data_layers=True, depsgraph=dg)
+    bones = set(rig.pose.bones.keys())
+    cat_of = {g.index: bone_category(g.name) for g in obj.vertex_groups if g.name in bones}
+    W = rig.matrix_world
+    head = lambda b: W @ rig.pose.bones[b].head
+    tail = lambda b: W @ rig.pose.bones[b].tail
+    top = max(v.co.z for v in mesh.vertices)
+    hip_z = (head("upperleg01.L").z + head("upperleg01.R").z) / 2
+    neck_z = head("neck01").z
+    head_z = head("head").z
+
+    def chain(side, kind):
+        if kind == "arm":
+            a, b, c = head(f"upperarm01.{side}"), head(f"lowerarm01.{side}"), head(f"wrist.{side}")
+            return [a, b, c, c + (c - b) * 0.45]
+        a, b, c = head(f"upperleg01.{side}"), head(f"lowerleg01.{side}"), head(f"foot.{side}")
+        return [a, b, c, tail(f"foot.{side}")]
+
+    chains = {(s, k): chain(s, k) for s in ("L", "R") for k in ("arm", "leg")}
+    side_x = {s: head(f"upperarm01.{s}").x for s in ("L", "R")}
+
+    def along(pts, p):
+        best, best_t = None, 0.0
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            ab = b - a
+            k = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+            d = (a + ab * k - p).length
+            if best is None or d < best:
+                best, best_t = d, i + k
+        return best_t
+
+    parts, ts = [], []
+    for v in mesh.vertices:
+        sums = {}
+        for g in v.groups:
+            c = cat_of.get(g.group)
+            if c:
+                sums[c] = sums.get(c, 0.0) + g.weight
+        cat = max(sums, key=sums.get) if sums else "torso"
+        p = Vector(v.co)
+        if cat == "torso":
+            t = (p.z - hip_z) / (neck_z - hip_z)
+        elif cat == "neck":
+            t = (p.z - neck_z) / max(head_z - neck_z, 1e-6)
+        elif cat == "head":
+            t = (p.z - head_z) / max(top - head_z, 1e-6)
+        else:
+            side = "L" if (p.x >= 0) == (side_x["L"] >= 0) else "R"
+            kind = "arm" if cat in ("upperarm", "lowerarm", "hand") else "leg"
+            t = along(chains[(side, kind)], p)
+        parts.append(float(PART_IDS[cat]))
+        ts.append(float(t))
+    ev.to_mesh_clear()
+    return parts, ts
 
 
 def stature(coords):
@@ -228,6 +312,7 @@ def main():
     # Final scene: the person basis, baked, with shape keys.
     objs = make_human(BASIS)
     mask = torso_mask(objs["body"])
+    parts, ts = part_attributes(objs["body"], LAST_RIG)
     dg = bpy.context.evaluated_depsgraph_get()
     baked = []
     for part, obj in objs.items():
@@ -251,6 +336,10 @@ def main():
             for i, r in enumerate(mask):
                 col.data[i].color = (r, r, r, 1.0)
             mesh.color_attributes.active_color = col
+            a = mesh.attributes.new("_part", "FLOAT", "POINT")
+            a.data.foreach_set("value", parts)
+            b = mesh.attributes.new("_t", "FLOAT", "POINT")
+            b.data.foreach_set("value", ts)
         baked.append(new)
 
     tex_dir = os.path.join(os.path.dirname(OUT), "textures")
@@ -288,13 +377,14 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=OUT, export_format="GLB", use_selection=True, export_apply=False,
         export_morph=True, export_morph_normal=False, export_skins=False, export_animations=False,
-        export_vertex_color="ACTIVE", export_materials="NONE", export_yup=True)
+        export_vertex_color="ACTIVE", export_attributes=True, export_materials="NONE", export_yup=True)
     meta = {
         "basis": BASIS,
         "stature": statures,
         "macroAxes": list(MACRO_AXES),
         "bustFor": list(BUST_FOR),
         "localAxes": list(LOCAL_AXES),
+        "parts": PART_IDS,
         "hair": HAIR,
         "textures": textures,
         "keys": list(keys),

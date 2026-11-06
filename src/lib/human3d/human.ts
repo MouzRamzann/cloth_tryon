@@ -66,6 +66,13 @@ const topFor = (b: Pick<BodyConfig, 'presentation'>) => (b.presentation === 'man
 export type Human = {
   root: THREE.Group;
   skin: SkinMaterial;
+  /** The body mesh (garments are built over it) and its unmorphed positions. */
+  body: THREE.Mesh | null;
+  basis: Float32Array;
+  /** Increments whenever the body shape changes (garments refit when it does). */
+  bodyVersion(): number;
+  /** Current centres of the left (+x) and right eye, in body-mesh space. */
+  eyeCenters(): { left: THREE.Vector3; right: THREE.Vector3 } | null;
   /** Pose `k` (0..1, un-eased) of the way from `prev` to `next`. */
   update(prev: BodyConfig, next: BodyConfig, k: number): void;
   dispose(): void;
@@ -100,6 +107,9 @@ export function createHuman(
   const skin = createSkinMaterial();
   const body = meshes.get('body');
   let bodyMorph: CpuMorph | null = null;
+  const basis = body
+    ? Float32Array.from(body.geometry.getAttribute('position').array as Float32Array)
+    : new Float32Array();
   if (body) {
     body.material = skin;
     // The body is morphed on the CPU so its normals (and therefore its muscles) are lit correctly.
@@ -110,6 +120,38 @@ export function createHuman(
     body.updateMorphTargets();
   }
   let lastBodyKey = '';
+  let version = 0;
+  let lastWeights: Record<string, number> = {};
+
+  // Eye centres for glasses: basis centroid per side plus each morph target's centroid shift.
+  const eyes = meshes.get('eyes');
+  const eyeData = (() => {
+    if (!eyes) return null;
+    const pos = eyes.geometry.getAttribute('position');
+    const sides = [0, 1].map(() => ({ c: new THREE.Vector3(), n: 0, d: [] as THREE.Vector3[] }));
+    const side = (i: number) => (pos.getX(i) >= 0 ? 0 : 1);
+    for (let i = 0; i < pos.count; i++) {
+      const s = sides[side(i)]!;
+      s.c.x += pos.getX(i);
+      s.c.y += pos.getY(i);
+      s.c.z += pos.getZ(i);
+      s.n++;
+    }
+    const targets = eyes.geometry.morphAttributes.position ?? [];
+    for (const s of sides) {
+      s.c.divideScalar(Math.max(1, s.n));
+      s.d = targets.map(() => new THREE.Vector3());
+    }
+    targets.forEach((t, k) => {
+      for (let i = 0; i < t.count; i++) {
+        const s = sides[side(i)]!;
+        s.d[k]!.x += t.getX(i) / s.n;
+        s.d[k]!.y += t.getY(i) / s.n;
+        s.d[k]!.z += t.getZ(i) / s.n;
+      }
+    });
+    return { sides, dict: { ...(eyes.morphTargetDictionary ?? {}) } };
+  })();
 
   const materials: THREE.Material[] = [skin];
   const hairMats = new Map<string, THREE.MeshStandardMaterial>();
@@ -144,14 +186,31 @@ export function createHuman(
   return {
     root,
     skin,
+    body: body ?? null,
+    basis,
+    bodyVersion: () => version,
+    eyeCenters() {
+      if (!eyeData) return null;
+      const [left, right] = eyeData.sides.map((s) => {
+        const c = s.c.clone();
+        for (const [key, w] of Object.entries(lastWeights)) {
+          const i = eyeData.dict[key];
+          if (i !== undefined) c.addScaledVector(s.d[i]!, w);
+        }
+        return c;
+      });
+      return { left: left!, right: right! };
+    },
     update(prev, next, kRaw) {
       const k = easeInOutCubic(kRaw);
       const weights = blendWeights(morphWeights(prev, meta), morphWeights(next, meta), k);
       for (const mesh of meshes.values()) if (mesh !== body) setMorphs(mesh, weights);
       const bodyKey = JSON.stringify(weights);
+      lastWeights = weights;
       if (bodyMorph && bodyKey !== lastBodyKey) {
         lastBodyKey = bodyKey;
         bodyMorph.apply(weights);
+        version++;
       }
       const a = prev.presentation;
       const b = next.presentation;

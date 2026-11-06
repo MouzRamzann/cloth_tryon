@@ -1,4 +1,5 @@
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
+import * as THREE from 'three';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,6 +11,9 @@ import {
 
 import type { BodyConfig } from '@/lib/body';
 import { createHuman, type Human } from '@/lib/human3d/human';
+import { createOutfit3D, type Outfit3D } from '@/lib/human3d/outfit3d';
+import type { Outfit } from '@/lib/outfit';
+import type { Slot } from '@/lib/outfitSpec';
 import { MORPH_S } from '@/lib/mannequin3d/pose';
 import { createStage, DEFAULT_CAMERA, type Stage } from '@/lib/mannequin3d/studio';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
@@ -17,23 +21,40 @@ import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { loadHumanAssets } from './humanAssets';
 import { createRenderer } from './MannequinView';
 
-type Props = { body: BodyConfig; width: number; height: number; testID?: string };
+type Props = {
+  body: BodyConfig;
+  width: number;
+  height: number;
+  /** Clothes to dress the body in. */
+  outfit?: Outfit;
+  /** Called with the slot of the garment the user taps. */
+  onSelectSlot?: (slot: Slot) => void;
+  testID?: string;
+};
+
+const EMPTY: Outfit = {};
+/** A touch that moves less than this (px) and ends quickly is a tap, not a turn. */
+const TAP_PX = 8;
+const TAP_S = 0.35;
 
 const now = () => Date.now() / 1000;
 const CAMERA = { ...DEFAULT_CAMERA, d: 4.4, ty: 0.9 };
 
 /**
  * The realistic human (MakeHuman, CC0) on an expo-gl surface. Drag sideways to turn it. Body
- * changes morph between the exported body shapes. Draws only when something changed.
+ * changes morph between the exported body shapes; clothes refit to every shape. Tap a garment to
+ * select it. Draws only when something changed.
  */
-export function HumanView({ body, width, height, testID }: Props) {
+export function HumanView({ body, width, height, outfit, onSelectSlot, testID }: Props) {
   const stage = useRef<Stage | null>(null);
   const human = useRef<Human | null>(null);
+  const clothes = useRef<Outfit3D | null>(null);
+  const outfitRef = useRef<Outfit>(outfit ?? EMPTY);
   const gl = useRef<ExpoWebGLRenderingContext | null>(null);
   const anim = useRef({ prev: body, next: body, t0: 0, dur: MORPH_S });
   const cam = useRef({ ...CAMERA });
   const spin = useRef({ v: 0, startAz: 0, dragging: false });
-  const drag = useRef({ x0: 0, lastX: 0, lastT: 0, v: 0 });
+  const drag = useRef({ x0: 0, y0: 0, t0: 0, lastX: 0, lastT: 0, v: 0, moved: 0 });
   const dirty = useRef(true);
   const raf = useRef<number | null>(null);
   const alive = useRef(true);
@@ -54,6 +75,11 @@ export function HumanView({ body, width, height, testID }: Props) {
     dirty.current = true;
   }, [body]);
 
+  useEffect(() => {
+    outfitRef.current = outfit ?? EMPTY;
+    dirty.current = true;
+  }, [outfit]);
+
   const loop = () => {
     const st = stage.current;
     const h = human.current;
@@ -69,6 +95,7 @@ export function HumanView({ body, width, height, testID }: Props) {
       }
       if (dirty.current || k < 1) {
         h.update(a.prev, a.next, k);
+        clothes.current?.sync(outfitRef.current);
         st.render(cam.current);
         ctx.endFrameEXP();
         dirty.current = k < 1;
@@ -81,8 +108,10 @@ export function HumanView({ body, width, height, testID }: Props) {
     () => () => {
       alive.current = false;
       if (raf.current !== null) cancelAnimationFrame(raf.current);
+      clothes.current?.dispose();
       human.current?.dispose();
       stage.current?.dispose();
+      clothes.current = null;
       human.current = null;
       stage.current = null;
       gl.current = null;
@@ -100,6 +129,7 @@ export function HumanView({ body, width, height, testID }: Props) {
       if (!alive.current) return;
       const h = createHuman(assets.scene, assets.meta, assets.textures);
       st.stage.add(h.root);
+      clothes.current = createOutfit3D(h);
       gl.current = ctx;
       stage.current = st;
       human.current = h;
@@ -113,36 +143,64 @@ export function HumanView({ body, width, height, testID }: Props) {
   };
 
   const onGrant = (e: GestureResponderEvent) => {
-    const x = e.nativeEvent.pageX;
-    drag.current = { x0: x, lastX: x, lastT: now(), v: 0 };
+    const { pageX: x, pageY: y } = e.nativeEvent;
+    drag.current = { x0: x, y0: y, t0: now(), lastX: x, lastT: now(), v: 0, moved: 0 };
     spin.current = { v: 0, startAz: cam.current.az, dragging: true };
   };
   const onMove = (e: GestureResponderEvent) => {
-    const x = e.nativeEvent.pageX;
+    const { pageX: x, pageY: y } = e.nativeEvent;
     const d = drag.current;
     const t = now();
+    d.moved = Math.max(d.moved, Math.hypot(x - d.x0, y - d.y0));
     if (t > d.lastT) d.v = (x - d.lastX) / ((t - d.lastT) * 1000);
     d.lastX = x;
     d.lastT = t;
     cam.current.az = spin.current.startAz - (x - d.x0) * 0.012;
     dirty.current = true;
   };
-  const onRelease = () => {
+  const onRelease = (e: GestureResponderEvent) => {
+    spin.current.dragging = false;
+    const d = drag.current;
+    if (d.moved < TAP_PX && now() - d.t0 < TAP_S) {
+      spin.current.v = 0;
+      cam.current.az = spin.current.startAz;
+      const slot = pickSlot(e.nativeEvent.locationX, e.nativeEvent.locationY);
+      if (slot) onSelectSlot?.(slot);
+      return;
+    }
+    spin.current.v = -d.v * 0.2;
+  };
+  const onTerminate = () => {
     spin.current.dragging = false;
     spin.current.v = -drag.current.v * 0.2;
+  };
+
+  /** The garment under a point of the view, front-most first. */
+  const pickSlot = (x: number, y: number): Slot | null => {
+    const st = stage.current;
+    const c = clothes.current;
+    if (!st || !c || !width || !height) return null;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), st.camera);
+    const hit = ray.intersectObjects(c.pickables(), false)[0];
+    return (hit?.object.userData.slot as Slot | undefined) ?? null;
   };
 
   return (
     <View
       style={[styles.stage, { width, height }]}
       testID={testID}
-      accessibilityLabel="3D body. Drag sideways to turn it."
+      accessibilityLabel={
+        onSelectSlot
+          ? 'Mannequin. Drag sideways to turn it, tap a garment to edit it.'
+          : '3D body. Drag sideways to turn it.'
+      }
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
       onResponderGrant={onGrant}
       onResponderMove={onMove}
       onResponderRelease={onRelease}
-      onResponderTerminate={onRelease}
+      onResponderTerminate={onTerminate}
     >
       <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
       {status === 'loading' ? (
@@ -158,7 +216,7 @@ export function HumanView({ body, width, height, testID }: Props) {
       ) : null}
       {status === 'ready' ? (
         <Text style={styles.hint} pointerEvents="none">
-          Drag to turn
+          {onSelectSlot ? 'Drag to turn · tap a garment to edit' : 'Drag to turn'}
         </Text>
       ) : null}
     </View>

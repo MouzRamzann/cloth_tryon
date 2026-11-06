@@ -18,12 +18,12 @@ import { canRedo, canUndo } from '@/lib/history';
 import { buildSpec } from '@/lib/outfit';
 import type { Scene, Slot } from '@/lib/outfitSpec';
 import { ScenePickerSheet } from '@/components/look/ScenePickerSheet';
+import { HumanView } from '@/components/three/HumanView';
 import { useBodyStore } from '@/store/bodyStore';
 import { useLookStore } from '@/store/lookStore';
 import { useOutfitStore } from '@/store/outfitStore';
 import { colors, spacing, typography } from '@/theme/tokens';
 
-import { OutfitStage } from './OutfitStage';
 import { SlotEditor } from './SlotEditor';
 import { SlotTabs } from './SlotTabs';
 
@@ -82,7 +82,8 @@ export function OutfitBuilder() {
       </View>
 
       <View style={styles.stageWrap}>
-        <OutfitStage
+        <HumanView
+          testID="outfit-stage"
           body={body}
           outfit={outfit}
           width={stageW}

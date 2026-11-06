@@ -10,10 +10,11 @@ import { useOutfitStore } from '@/store/outfitStore';
 
 // Skia drawing is covered by the CanvasKit tests; here we test the editing flow.
 jest.mock('../figure/FlatThumb', () => ({ FlatThumb: () => null }));
-jest.mock('../outfit/OutfitStage', () => {
+// The GL view is covered by the human3d tests; a tap reports a slot.
+jest.mock('../three/HumanView', () => {
   const { Pressable } = jest.requireActual('react-native');
   return {
-    OutfitStage: ({ onSelectSlot }: { onSelectSlot: (s: string) => void }) => (
+    HumanView: ({ onSelectSlot }: { onSelectSlot: (s: string) => void }) => (
       <Pressable testID="outfit-stage" onPress={() => onSelectSlot('watch')} />
     ),
   };

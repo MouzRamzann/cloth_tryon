@@ -1,0 +1,276 @@
+/**
+ * Dresses the 3D human: one body-fitted shell per worn item (see garments3d.ts), plus the few
+ * pieces that aren't shells (glasses, cap brim, backpack body). Shells refit whenever the body
+ * changes shape; an item's geometry is rebuilt only when its garment or fit changes.
+ */
+import * as THREE from 'three';
+
+import { getGarment } from '../catalog';
+import type { ItemState, Outfit } from '../outfit';
+import { SLOTS, type Slot } from '../outfitSpec';
+import { createFabricMaterial, type FabricMaterial } from './fabric';
+import {
+  buildShell,
+  CHUNKY_SOLE,
+  LAYER,
+  PART,
+  shellRule,
+  SOLE,
+  vertexInfo,
+  type Shell,
+  type VertexInfo,
+} from './garments3d';
+import type { Human } from './human';
+
+type Item = {
+  key: string;
+  group: THREE.Group;
+  shell: Shell | null;
+  material: FabricMaterial;
+  /** Repositions non-shell pieces from the current body. */
+  place?: () => void;
+  dispose(): void;
+};
+
+const ROUGHNESS: Record<string, number> = {
+  'straight-jeans': 0.95,
+  'chain-necklace': 0.3,
+  watch: 0.5,
+  sunglasses: 0.35,
+  boots: 0.6,
+  loafers: 0.5,
+};
+
+export type Outfit3D = {
+  /** Apply an outfit (call after `human.update`). Returns true if anything changed on screen. */
+  sync(outfit: Outfit): boolean;
+  /** Meshes for tap hit-testing; each has `userData.slot`. */
+  pickables(): THREE.Object3D[];
+  dispose(): void;
+};
+
+/** Gives a plain geometry the shell attributes the fabric shader reads (fully covered). */
+const withAccent = (g: THREE.BufferGeometry, accent: boolean) => {
+  const n = g.getAttribute('position').count;
+  g.setAttribute('accent', new THREE.BufferAttribute(new Float32Array(n).fill(accent ? 1 : -1), 1));
+  g.setAttribute('cover', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+  return g;
+};
+
+export function createOutfit3D(human: Human): Outfit3D {
+  const body = human.body;
+  if (!body?.parent) throw new Error('Human has no body mesh');
+  const parent = body.parent;
+  const verts: VertexInfo[] = vertexInfo(body.geometry, human.basis);
+  const index = body.geometry.getIndex()!.array;
+  const items = new Map<Slot, Item>();
+  let fitted = -1;
+
+  const bodyPos = () => body.geometry.getAttribute('position').array as Float32Array;
+  const bodyNor = () => body.geometry.getAttribute('normal').array as Float32Array;
+
+  /** Average current position of body vertices matching `pick`. */
+  const centre = (pick: (v: VertexInfo) => boolean) => {
+    const p = bodyPos();
+    const c = new THREE.Vector3();
+    let n = 0;
+    let minZ = Infinity;
+    verts.forEach((v, i) => {
+      if (!pick(v)) return;
+      c.x += p[i * 3]!;
+      c.y += p[i * 3 + 1]!;
+      c.z += p[i * 3 + 2]!;
+      minZ = Math.min(minZ, p[i * 3 + 2]!);
+      n++;
+    });
+    return { c: c.divideScalar(Math.max(1, n)), minZ };
+  };
+
+  function build(slot: Slot, item: ItemState): Item {
+    const g = getGarment(item.garmentId);
+    const group = new THREE.Group();
+    group.name = `garment:${slot}`;
+    const rule = shellRule(g.id, item.fit);
+    const shell = rule ? buildShell(verts, index, rule) : null;
+    const hasAccent =
+      !!shell &&
+      Array.from(shell.geometry.getAttribute('accent').array as Float32Array).some((a) => a > 0);
+    const material = createFabricMaterial({
+      roughness: ROUGHNESS[g.id],
+      hasAccent: hasAccent || g.id === 'cap' || g.id === 'backpack',
+    });
+    if (g.id === 'chain-necklace') material.metalness = 0.85;
+    const sole = SOLE[g.id];
+    if (sole) material.setSole(sole.height * (item.fit === 'chunky' ? CHUNKY_SOLE : 1), sole.color);
+    const disposables: (THREE.BufferGeometry | THREE.Material)[] = [material];
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material = material) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.renderOrder = LAYER[slot] ?? 0;
+      m.userData.slot = slot;
+      group.add(m);
+      disposables.push(geo);
+      return m;
+    };
+    if (shell) add(shell.geometry);
+
+    let place: (() => void) | undefined;
+    if (g.id === 'sunglasses') {
+      const lensMat = new THREE.MeshStandardMaterial({
+        color: '#1F1C1A',
+        roughness: 0.15,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.88,
+      });
+      disposables.push(lensMat);
+      const frames = [0, 1].map(() =>
+        add(withAccent(new THREE.TorusGeometry(0.021, 0.0028, 8, 32), false)),
+      );
+      const lenses = [0, 1].map(() => add(new THREE.CircleGeometry(0.02, 32), lensMat));
+      const bridge = add(withAccent(new THREE.CylinderGeometry(0.0022, 0.0022, 0.018, 8), false));
+      bridge.rotation.z = Math.PI / 2;
+      place = () => {
+        const eyes = human.eyeCenters();
+        if (!eyes) return;
+        [eyes.left, eyes.right].forEach((e, i) => {
+          frames[i]!.position.set(e.x, e.y, e.z + 0.016);
+          lenses[i]!.position.set(e.x, e.y, e.z + 0.0155);
+        });
+        bridge.position.set(
+          (eyes.left.x + eyes.right.x) / 2,
+          (eyes.left.y + eyes.right.y) / 2 + 0.004,
+          eyes.left.z + 0.017,
+        );
+      };
+    } else if (g.id === 'cap') {
+      const brim = add(withAccent(new THREE.CircleGeometry(0.1, 32, 0, Math.PI), true));
+      brim.scale.set(1, 0.8, 1);
+      place = () => {
+        const eyes = human.eyeCenters();
+        if (!eyes) return;
+        const y = (eyes.left.y + eyes.right.y) / 2 + 0.055;
+        brim.position.set(0, y, (eyes.left.z + eyes.right.z) / 2 - 0.035);
+        brim.rotation.set(-Math.PI / 2 + 0.2, 0, 0);
+      };
+    } else if (g.id === 'chain-necklace') {
+      // A chain hanging from the base of the neck, dipping onto the chest at the front.
+      const chain = add(new THREE.BufferGeometry());
+      place = () => {
+        const p = bodyPos();
+        const ring = verts.flatMap((v, i) => (v.part === PART.neck && v.t < 0.06 ? [i] : []));
+        if (!ring.length) return;
+        let cx = 0,
+          cy = 0,
+          cz = 0,
+          rx = 0,
+          rz = 0;
+        for (const i of ring) {
+          cx += p[i * 3]!;
+          cy += p[i * 3 + 1]!;
+          cz += p[i * 3 + 2]!;
+        }
+        cx /= ring.length;
+        cy /= ring.length;
+        cz /= ring.length;
+        for (const i of ring) {
+          rx = Math.max(rx, Math.abs(p[i * 3]! - cx));
+          rz = Math.max(rz, Math.abs(p[i * 3 + 2]! - cz));
+        }
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k < 48; k++) {
+          const a = (k / 48) * Math.PI * 2;
+          const front = Math.max(0, Math.cos(a)); // 1 at the front (+z)
+          pts.push(
+            new THREE.Vector3(
+              cx + Math.sin(a) * (rx + 0.012),
+              cy - 0.01 - front * front * 0.06,
+              cz + Math.cos(a) * (rz + 0.012) + front * 0.025,
+            ),
+          );
+        }
+        const geo = withAccent(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, 0.0022, 6, true),
+          false,
+        );
+        chain.geometry.dispose();
+        chain.geometry = geo;
+      };
+    } else if (g.id === 'backpack') {
+      const bag = add(withAccent(new THREE.BoxGeometry(0.3, 0.42, 0.13, 2, 2, 2), false));
+      place = () => {
+        const { c, minZ } = centre(
+          (v) => v.part === PART.torso && v.t > 0.5 && v.t < 0.85 && v.z < 0,
+        );
+        bag.position.set(0, c.y - 0.03, minZ - 0.07);
+      };
+    }
+
+    const out: Item = {
+      key: `${g.id}|${item.fit ?? ''}`,
+      group,
+      shell,
+      material,
+      place,
+      dispose() {
+        parent.remove(group);
+        group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+        for (const d of disposables) d.dispose();
+      },
+    };
+    parent.add(group);
+    return out;
+  }
+
+  return {
+    sync(outfit) {
+      let changed = false;
+      for (const slot of SLOTS) {
+        const item = outfit[slot];
+        const cur = items.get(slot);
+        if (!item || !item.worn) {
+          if (cur) {
+            cur.dispose();
+            items.delete(slot);
+            changed = true;
+          }
+          continue;
+        }
+        const key = `${item.garmentId}|${item.fit ?? ''}`;
+        let it = cur;
+        if (!it || it.key !== key) {
+          it?.dispose();
+          it = build(slot, item);
+          items.set(slot, it);
+          fitted = -1;
+          changed = true;
+        }
+        it.material.setFill(item.fill);
+      }
+      const v = human.bodyVersion();
+      if (v !== fitted) {
+        fitted = v;
+        const p = bodyPos();
+        const n = bodyNor();
+        for (const it of items.values()) {
+          it.shell?.update(p, n);
+          it.place?.();
+        }
+        changed = true;
+      }
+      return changed;
+    },
+    pickables() {
+      const out: THREE.Object3D[] = [];
+      for (const it of items.values())
+        it.group.traverse((o) => (o as THREE.Mesh).isMesh && out.push(o));
+      return out;
+    },
+    dispose() {
+      for (const it of items.values()) it.dispose();
+      items.clear();
+    },
+  };
+}

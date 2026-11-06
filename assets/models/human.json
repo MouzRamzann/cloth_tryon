@@ -30,6 +30,17 @@
     "calves",
     "neck"
   ],
+  "parts": {
+    "torso": 0,
+    "neck": 1,
+    "head": 2,
+    "upperarm": 3,
+    "lowerarm": 4,
+    "hand": 5,
+    "upperleg": 6,
+    "lowerleg": 7,
+    "foot": 8
+  },
   "hair": {
     "messy": "short01",
     "crop": "short02",
