@@ -30,6 +30,21 @@ export function garmentFromScene(scene: THREE.Object3D): AuthoredGarment | null 
   return fabric ? { fabric, trim: parts.trim } : null;
 }
 
+/**
+ * Where the outfit renderer gets draped garments: the garment, 'pending' while it loads (the
+ * renderer waits rather than flashing a placeholder), or null if there is no draped version.
+ */
+export type GarmentSource = (
+  garmentId: string,
+  fit: string | undefined,
+) => AuthoredGarment | 'pending' | null;
+
+/** A source backed by a fixed map (tests, the preview). */
+export const mapSource =
+  (library: ReadonlyMap<string, AuthoredGarment>): GarmentSource =>
+  (id, fit) =>
+    findAuthored(library, id, fit) ?? null;
+
 /** The draped geometry for a garment and fit; another fit of the same garment if that one isn't made yet. */
 export function findAuthored(
   library: ReadonlyMap<string, AuthoredGarment>,

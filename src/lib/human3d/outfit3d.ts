@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { getGarment } from '../catalog';
 import type { ItemState, Outfit } from '../outfit';
 import { SLOTS, type Slot } from '../outfitSpec';
-import { authoredShell, findAuthored, type AuthoredGarment } from './authored';
-import { createFabricMaterial, type FabricMaterial } from './fabric';
+import { authoredShell, mapSource, type AuthoredGarment, type GarmentSource } from './authored';
+import { createFabricMaterial, type FabricMaterial, type Weave } from './fabric';
 import {
   buildShell,
   CHUNKY_SOLE,
@@ -36,8 +36,22 @@ type Item = {
   dispose(): void;
 };
 
+/** Cloth per garment (see fabric.ts weaves). */
+const WEAVE: Record<string, Weave> = {
+  'crew-neck-tshirt': 'jersey',
+  'tank-top': 'jersey',
+  'camp-collar-shirt': 'shirting',
+  'zip-up-hoodie': 'fleece',
+  overshirt: 'twill',
+  'bomber-jacket': 'nylon',
+  'cargo-pants': 'twill',
+  'straight-jeans': 'denim',
+  chinos: 'twill',
+  backpack: 'nylon',
+  cap: 'twill',
+};
+
 const ROUGHNESS: Record<string, number> = {
-  'straight-jeans': 0.95,
   'chain-necklace': 0.3,
   watch: 0.5,
   sunglasses: 0.35,
@@ -67,7 +81,7 @@ const withAccent = (g: THREE.BufferGeometry, accent: boolean) => {
  */
 export function createOutfit3D(
   human: Human,
-  authored: ReadonlyMap<string, AuthoredGarment> = new Map(),
+  authored: ReadonlyMap<string, AuthoredGarment> | GarmentSource = new Map(),
 ): Outfit3D {
   const body = human.body;
   if (!body?.parent) throw new Error('Human has no body mesh');
@@ -75,6 +89,7 @@ export function createOutfit3D(
   const verts: VertexInfo[] = vertexInfo(body.geometry, human.basis);
   const index = body.geometry.getIndex()!.array;
   const items = new Map<Slot, Item>();
+  const source: GarmentSource = typeof authored === 'function' ? authored : mapSource(authored);
   let fitted = -1;
 
   const bodyPos = () => body.geometry.getAttribute('position').array as Float32Array;
@@ -97,11 +112,13 @@ export function createOutfit3D(
     return { c: c.divideScalar(Math.max(1, n)), minZ };
   };
 
-  function build(slot: Slot, item: ItemState): Item {
+  function build(slot: Slot, item: ItemState): Item | null {
     const g = getGarment(item.garmentId);
+    const found = source(g.id, item.fit);
+    if (found === 'pending') return null;
     const group = new THREE.Group();
     group.name = `garment:${slot}`;
-    const draped = findAuthored(authored, g.id, item.fit);
+    const draped = found ?? undefined;
     const rule = draped ? null : shellRule(g.id, item.fit);
     const shell = draped
       ? authoredShell(draped.fabric, human.basis)
@@ -113,6 +130,7 @@ export function createOutfit3D(
       Array.from(shell.geometry.getAttribute('accent').array as Float32Array).some((a) => a > 0);
     const material = createFabricMaterial({
       roughness: ROUGHNESS[g.id],
+      weave: WEAVE[g.id],
       hasAccent: hasAccent || g.id === 'cap' || g.id === 'backpack',
     });
     if (g.id === 'chain-necklace') material.metalness = 0.85;
@@ -256,21 +274,34 @@ export function createOutfit3D(
     return out;
   }
 
-  /** An untucked top hides the trousers under it: cut bottoms just below the top's lowest hem. */
+  /** Lowest point of a garment's body (centre front/back, so long sleeves don't count). */
+  function hemY(item: Item | undefined): number | null {
+    const geo = item?.shell?.geometry;
+    if (!geo) return null;
+    const pos = geo.getAttribute('position').array as Float32Array;
+    let minY = Infinity;
+    for (let i = 0; i < pos.length; i += 3)
+      if (Math.abs(pos[i]!) < 0.12) minY = Math.min(minY, pos[i + 1]!);
+    return Number.isFinite(minY) ? minY : null;
+  }
+
+  /**
+   * Layers hide what they cover, as in real life: an untucked top hides the trouser waistband, a
+   * jacket hides the top under it except what shows below its hem. Each lower layer is cut just
+   * below the lowest hem of the layers over it.
+   */
   function applyCover() {
-    const top = items.get('top');
-    const bottom = items.get('bottom');
-    if (!bottom) return;
-    let cut: number | null = null;
-    const topGeo = top?.shell?.geometry;
-    if (topGeo) {
-      const pos = topGeo.getAttribute('position').array as Float32Array;
-      let minY = Infinity;
-      for (let i = 1; i < pos.length; i += 3) minY = Math.min(minY, pos[i]!);
-      if (Number.isFinite(minY)) cut = minY + 0.012;
-    }
-    bottom.material.setCutAbove(cut);
-    for (const m of bottom.fabricLinked) m.setCutAbove(cut);
+    const cutFor = (over: (Item | undefined)[]) => {
+      const ys = over.map(hemY).filter((y): y is number => y !== null);
+      return ys.length ? Math.min(...ys) + 0.012 : null;
+    };
+    const set = (it: Item | undefined, y: number | null) => {
+      if (!it) return;
+      it.material.setCutAbove(y);
+      for (const m of it.fabricLinked) m.setCutAbove(y);
+    };
+    set(items.get('top'), cutFor([items.get('outer')]));
+    set(items.get('bottom'), cutFor([items.get('top'), items.get('outer')]));
   }
 
   return {
@@ -290,8 +321,10 @@ export function createOutfit3D(
         const key = `${item.garmentId}|${item.fit ?? ''}`;
         let it = cur;
         if (!it || it.key !== key) {
+          const next = build(slot, item);
+          if (!next) continue; // still loading: keep showing what was there
           it?.dispose();
-          it = build(slot, item);
+          it = next;
           items.set(slot, it);
           fitted = -1;
           changed = true;

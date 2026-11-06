@@ -7,6 +7,14 @@ module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
   {
-    ignores: ['dist/*', '.expo/*', 'node_modules/*', 'coverage/*', 'expo-env.d.ts'],
+    ignores: [
+      'dist/*',
+      '.expo/*',
+      'node_modules/*',
+      'coverage/*',
+      'expo-env.d.ts',
+      'teardown-out/*',
+      'tools/human-preview/*.gen.js',
+    ],
   },
 ]);

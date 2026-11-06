@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 
-import { authoredShell, findAuthored, garmentFromScene, type AuthoredGarment } from '../authored';
+import {
+  authoredShell,
+  findAuthored,
+  garmentFromScene,
+  mapSource,
+  type AuthoredGarment,
+} from '../authored';
 
 /** One garment triangle bound to body triangle (0, 1, 2) at its centre. */
 function garment() {
@@ -72,5 +78,12 @@ describe('authored garments', () => {
     const g = garmentFromScene(scene)!;
     expect(g.fabric).toBe(fabric.geometry);
     expect(g.trim).toBe(trim.geometry);
+  });
+
+  it('a map source returns the garment, or null when there is no draped version', () => {
+    const tee = { fabric: garment() };
+    const source = mapSource(new Map([['crew-neck-tshirt|regular', tee]]));
+    expect(source('crew-neck-tshirt', 'oversized')).toBe(tee);
+    expect(source('watch', undefined)).toBeNull();
   });
 });

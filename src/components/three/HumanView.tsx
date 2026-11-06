@@ -11,7 +11,6 @@ import {
 
 import type { BodyConfig } from '@/lib/body';
 import { createHuman, type Human } from '@/lib/human3d/human';
-import type { AuthoredGarment } from '@/lib/human3d/authored';
 import { createOutfit3D, type Outfit3D } from '@/lib/human3d/outfit3d';
 import type { Outfit } from '@/lib/outfit';
 import type { Slot } from '@/lib/outfitSpec';
@@ -19,7 +18,7 @@ import { MORPH_S } from '@/lib/mannequin3d/pose';
 import { createStage, DEFAULT_CAMERA, type Stage } from '@/lib/mannequin3d/studio';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
-import { loadGarmentLibrary } from './garmentAssets';
+import { createGarmentSource } from './garmentAssets';
 import { loadHumanAssets } from './humanAssets';
 import { createRenderer } from './MannequinView';
 
@@ -127,10 +126,10 @@ export function HumanView({ body, width, height, outfit, onSelectSlot, testID }:
       renderer.setPixelRatio(1);
       const st = createStage(renderer, { background: colors.surface, floor: '#E6DACB' });
       st.resize(ctx.drawingBufferWidth, ctx.drawingBufferHeight);
-      const [assets, garments] = await Promise.all([
-        loadHumanAssets(ctx),
-        outfit ? loadGarmentLibrary(ctx) : Promise.resolve(new Map<string, AuthoredGarment>()),
-      ]);
+      const assets = await loadHumanAssets(ctx);
+      const garments = createGarmentSource(ctx, () => {
+        dirty.current = true;
+      });
       if (!alive.current) return;
       const h = createHuman(assets.scene, assets.meta, assets.textures);
       st.stage.add(h.root);

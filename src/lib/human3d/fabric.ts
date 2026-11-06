@@ -94,15 +94,73 @@ export type FabricMaterial = THREE.MeshStandardMaterial & {
 
 const MODE = { solid: 0, tile: 1, accent: 2, split: 3 } as const;
 
+/** Cloth surface: weave relief, thread-level colour variation and shine. */
+export type Weave = 'none' | 'jersey' | 'fleece' | 'denim' | 'twill' | 'shirting' | 'nylon';
+const WEAVES: Record<Weave, number> = {
+  none: 0,
+  jersey: 1,
+  fleece: 2,
+  denim: 3,
+  twill: 4,
+  shirting: 5,
+  nylon: 6,
+};
+/** Roughness per weave (nylon has a soft sheen, fleece is matte). */
+export const WEAVE_ROUGHNESS: Record<Weave, number> = {
+  none: 0.85,
+  jersey: 0.9,
+  fleece: 0.97,
+  denim: 0.88,
+  twill: 0.82,
+  shirting: 0.75,
+  nylon: 0.62,
+};
+
+/**
+ * GLSL for the weave: value noise plus a height field per weave, applied as bump relief (from
+ * screen-space derivatives) and as colour variation. Everything fades out where it would be
+ * smaller than a pixel, so it never shimmers.
+ */
+const WEAVE_GLSL = `
+float wHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float wNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(wHash(i), wHash(i + vec3(1,0,0)), f.x), mix(wHash(i + vec3(0,1,0)), wHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(wHash(i + vec3(0,0,1)), wHash(i + vec3(1,0,1)), f.x), mix(wHash(i + vec3(0,1,1)), wHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// Fade a pattern of spatial frequency 'freq' (cycles per metre) by how many cycles fall in a pixel.
+float wAA(float freq, vec3 p) { float w = length(fwidth(p)) * freq; return 1.0 - smoothstep(0.35, 0.9, w); }
+// Height of the weave at object-space point p, seen from side direction n.
+float weaveHeight(vec3 p, vec3 n, float kind) {
+  vec2 q = abs(n.x) > 0.6 ? p.zy : p.xy;
+  if (kind < 1.5) { // jersey: fine vertical knit ribs
+    return 0.5 + 0.5 * sin(q.x * 6.2832 * 700.0) * wAA(700.0, p);
+  } else if (kind < 2.5) { // fleece: soft brushed noise
+    return wNoise(p * 900.0) * wAA(900.0, p);
+  } else if (kind < 3.5) { // denim: 3x1 twill, steep diagonal
+    return (0.5 + 0.5 * sin((q.x * 0.5 + q.y) * 6.2832 * 420.0)) * wAA(420.0, p);
+  } else if (kind < 4.5) { // chino twill: finer, softer diagonal
+    return (0.5 + 0.5 * sin((q.x + q.y) * 6.2832 * 650.0)) * 0.7 * wAA(650.0, p);
+  } else if (kind < 5.5) { // shirting: plain weave crosshatch
+    return (0.5 + 0.25 * (sin(q.x * 6.2832 * 900.0) + sin(q.y * 6.2832 * 900.0))) * wAA(900.0, p);
+  }
+  // nylon: ripstop grid
+  float g = max(step(0.94, fract(q.x * 160.0)), step(0.94, fract(q.y * 160.0)));
+  return g * 0.6 * wAA(160.0, p);
+}
+`;
+
 export function createFabricMaterial(opts: {
   roughness?: number;
   hasAccent: boolean;
   /** Trim mesh: per-vertex trimColor (rgb, a = 1 own colour, 0 = fabric). */
   trim?: boolean;
+  weave?: Weave;
 }): FabricMaterial {
+  const weave = WEAVES[opts.weave ?? 'none'];
   const mat = new THREE.MeshStandardMaterial({
     color: '#888888',
-    roughness: opts.roughness ?? 0.85,
+    roughness: opts.roughness ?? WEAVE_ROUGHNESS[opts.weave ?? 'none'],
     metalness: 0,
     side: THREE.DoubleSide,
     polygonOffset: true,
@@ -120,6 +178,7 @@ export function createFabricMaterial(opts: {
     uCutAbove: { value: 1e6 },
   };
   if (opts.trim) mat.defines = { ...mat.defines, USE_TRIM: '' };
+  if (weave) mat.defines = { ...mat.defines, WEAVE: weave.toFixed(1) };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
@@ -138,8 +197,28 @@ export function createFabricMaterial(opts: {
 uniform sampler2D uTile; uniform float uTileScale; uniform int uMode;
 uniform vec3 uAccent; uniform float uSoleY; uniform vec3 uSoleColor; uniform float uDetailGain; uniform float uCutAbove;
 varying float vAccent; varying float vCover; varying vec3 vObj; varying vec3 vObjN;
+#ifdef WEAVE
+${WEAVE_GLSL}
+#endif
 #ifdef USE_TRIM
 varying vec4 vTrim;
+#endif`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+#ifdef WEAVE
+{
+  float wh = weaveHeight(vObj, normalize(vObjN), WEAVE);
+  vec2 dh = vec2(dFdx(wh), dFdy(wh));
+  vec3 sx = dFdx(-vViewPosition);
+  vec3 sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal);
+  vec3 r2 = cross(normal, sx);
+  float det = dot(sx, r1);
+  vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
+  normal = normalize(abs(det) * normal - grad * 0.0009);
+}
 #endif`,
       )
       .replace(
@@ -167,12 +246,22 @@ if (uMode == 1) {
 }
 if (vObj.y < uSoleY) diffuseColor.rgb = uSoleColor;
 diffuseColor.rgb *= detail;
+#ifdef WEAVE
+{
+  float wh = weaveHeight(vObj, normalize(vObjN), WEAVE);
+  // Threads catch light differently; larger slubs and heathering vary the dye a little.
+  float slub = wNoise(vObj * 60.0) * 0.6 + wNoise(vObj * 9.0) * 0.4;
+  float k = WEAVE > 2.5 && WEAVE < 3.5 ? 0.22 : 0.1; // denim shows its white weft
+  diffuseColor.rgb *= 1.0 - k * 0.5 + k * wh;
+  diffuseColor.rgb *= 0.94 + 0.12 * slub;
+}
+#endif
 #ifdef USE_TRIM
 if (vTrim.a > 0.5) diffuseColor.rgb = vTrim.rgb;
 #endif`,
       );
   };
-  mat.customProgramCacheKey = () => (opts.trim ? 'lookbook-fabric-v2-trim' : 'lookbook-fabric-v2');
+  mat.customProgramCacheKey = () => `lookbook-fabric-v3-${opts.trim ? 't' : 'f'}-${weave}`;
   mat.setFill = (fill) => {
     if (fill.type === 'solid') {
       mat.color.set(fill.color![1]);

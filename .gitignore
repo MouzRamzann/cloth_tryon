@@ -44,3 +44,4 @@ lookbook-*.png
 teardown-out/
 tools/human-preview/textures.gen.js
 __pycache__/
+tools/human-preview/garments.gen.js

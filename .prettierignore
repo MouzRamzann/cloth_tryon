@@ -5,3 +5,4 @@ coverage
 package-lock.json
 assets/templates/**/*.json
 tools/human-preview/textures.gen.js
+tools/human-preview/garments.gen.js

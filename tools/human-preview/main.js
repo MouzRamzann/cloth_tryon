@@ -6,12 +6,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import glbBase64 from '../../assets/models/human.glb';
-import teeBase64 from '../../assets/models/garments/crew-neck-tshirt-regular.glb';
-import jeansBase64 from '../../assets/models/garments/straight-jeans-straight.glb';
-import sneakersBase64 from '../../assets/models/garments/low-top-sneakers-regular.glb';
-import bootsBase64 from '../../assets/models/garments/boots-regular.glb';
-import loafersBase64 from '../../assets/models/garments/loafers-regular.glb';
 import { garmentFromScene } from '../../src/lib/human3d/authored';
+import GARMENT_FILES from './garments.gen.js';
 import { shapeForBuild } from '../../src/lib/body';
 import { createHuman } from '../../src/lib/human3d/human';
 import { createOutfit3D } from '../../src/lib/human3d/outfit3d';
@@ -47,7 +43,7 @@ const pattern = (type, a, b, c) => {
   if (c) f = setFillColor(f, 2, c);
   return f;
 };
-const OUTFITS = {
+let OUTFITS = {
   tee: {
     top: item('crew-neck-tshirt', 'regular', pattern('stripes', 'navy', 'off-white')),
     bottom: item('straight-jeans', 'straight'),
@@ -102,6 +98,42 @@ const OUTFITS = {
     shoes: item('loafers', 'regular', solidFill('brown')),
   },
 };
+const LOOKS = {
+  a: {
+    top: item('crew-neck-tshirt', 'regular', solidFill('white')),
+    bottom: item('straight-jeans', 'straight', solidFill('denim blue')),
+    shoes: item('low-top-sneakers', 'regular', solidFill('white')),
+  },
+  b: {
+    outer: item('zip-up-hoodie', 'regular', solidFill('charcoal')),
+    top: item('crew-neck-tshirt', 'regular', solidFill('white')),
+    bottom: item('cargo-pants', 'relaxed', solidFill('khaki')),
+    shoes: item('boots', 'regular', solidFill('brown')),
+  },
+  c: {
+    outer: item('overshirt', 'regular', pattern('tartan', 'navy', 'forest green', 'red')),
+    top: item('crew-neck-tshirt', 'regular', solidFill('off-white')),
+    bottom: item('chinos', 'regular', solidFill('beige')),
+    shoes: item('loafers', 'regular', solidFill('brown')),
+  },
+  d: {
+    outer: item('bomber-jacket', 'regular', solidFill('olive')),
+    top: item('tank-top', 'regular', solidFill('black')),
+    bottom: item('straight-jeans', 'slim', solidFill('navy')),
+    shoes: item('low-top-sneakers', 'regular', solidFill('white')),
+  },
+  e: {
+    top: item('camp-collar-shirt', 'regular', pattern('gingham', 'sky blue', 'white')),
+    bottom: item('chinos', 'slim', solidFill('navy')),
+    shoes: item('loafers', 'regular', solidFill('chocolate')),
+  },
+  f: {
+    top: item('tank-top', 'regular', solidFill('grey')),
+    bottom: item('cargo-pants', 'regular', solidFill('olive')),
+    shoes: item('boots', 'regular', solidFill('black')),
+  },
+};
+Object.assign(OUTFITS, LOOKS);
 const SHOTS = [
   {
     p: 'man',
@@ -110,18 +142,48 @@ const SHOTS = [
     skin: 'light-brown',
     hairColor: 'dark-brown',
     view: 'three',
-    outfit: 'plain',
-    note: 'white tee, navy jeans, white sneakers',
+    outfit: 'a',
+    note: 'tee, straight jeans, sneakers',
+  },
+  {
+    p: 'woman',
+    shape: S('average'),
+    hair: 'wavy',
+    skin: 'light',
+    hairColor: 'brown',
+    view: 'three',
+    outfit: 'b',
+    note: 'hoodie over tee, cargo, boots',
+  },
+  {
+    p: 'man',
+    shape: S('broad'),
+    hair: 'slicked',
+    skin: 'brown',
+    hairColor: 'black',
+    view: 'three',
+    outfit: 'c',
+    note: 'tartan overshirt, chinos, leather shoes',
   },
   {
     p: 'woman',
     shape: S('curvy'),
-    hair: 'wavy',
+    hair: 'curly',
     skin: 'deep-brown',
     hairColor: 'black',
     view: 'three',
-    outfit: 'tee',
-    note: 'curvy: striped tee, jeans, sneakers',
+    outfit: 'd',
+    note: 'bomber over tank, slim jeans',
+  },
+  {
+    p: 'man',
+    shape: S('slim'),
+    hair: 'fringe',
+    skin: 'fair',
+    hairColor: 'blonde',
+    view: 'three',
+    outfit: 'e',
+    note: 'gingham camp shirt, slim chinos',
   },
   {
     p: 'man',
@@ -130,18 +192,18 @@ const SHOTS = [
     skin: 'medium-brown',
     hairColor: 'black',
     view: 'three',
-    outfit: 'boots',
-    note: 'gym body: black tee, jeans, boots',
+    outfit: 'f',
+    note: 'gym: tank, cargo, boots',
   },
   {
-    p: 'person',
-    shape: S('slim'),
-    hair: 'long',
-    skin: 'fair',
-    hairColor: 'blonde',
-    view: 'three',
-    outfit: 'loafers',
-    note: 'slim: tee, light jeans, leather shoes',
+    p: 'woman',
+    shape: S('average'),
+    hair: 'wavy',
+    skin: 'light',
+    hairColor: 'brown',
+    view: 'back',
+    outfit: 'b',
+    note: 'back: hoodie with hood',
   },
   {
     p: 'man',
@@ -150,38 +212,8 @@ const SHOTS = [
     skin: 'light-brown',
     hairColor: 'dark-brown',
     view: 'back',
-    outfit: 'plain',
-    note: 'back',
-  },
-  {
-    p: 'man',
-    shape: S('average'),
-    hair: 'crop',
-    skin: 'light-brown',
-    hairColor: 'dark-brown',
-    view: 'side',
-    outfit: 'plain',
-    note: 'side',
-  },
-  {
-    p: 'man',
-    shape: { ...S('average'), ...GYM },
-    hair: 'messy',
-    skin: 'medium-brown',
-    hairColor: 'black',
-    view: 'front',
-    outfit: 'boots',
-    note: 'front: boots',
-  },
-  {
-    p: 'person',
-    shape: S('slim'),
-    hair: 'long',
-    skin: 'fair',
-    hairColor: 'blonde',
-    view: 'front',
-    outfit: 'loafers',
-    note: 'front: leather shoes',
+    outfit: 'a',
+    note: 'back: jeans',
   },
 ];
 
@@ -283,23 +315,13 @@ runSim(
     const human = createHuman(gltf.scene, META, textures);
     scene.add(human.root);
     const garments = new Map();
-    for (const [key, b64] of [
-      ['crew-neck-tshirt|regular', teeBase64],
-      ['straight-jeans|straight', jeansBase64],
-      ['low-top-sneakers|regular', sneakersBase64],
-      ['boots|regular', bootsBase64],
-      ['loafers|regular', loafersBase64],
-    ]) {
-      const g = await new GLTFLoader().parseAsync(b64ToBuffer(b64), '');
+    for (const [key, file] of Object.entries(GARMENT_FILES)) {
+      const g = await new GLTFLoader().parseAsync(b64ToBuffer(file.glb), '');
       const garment = garmentFromScene(g.scene);
-      const detail = {
-        'boots|regular': ['garment:boots-regular', 5],
-        'loafers|regular': ['garment:loafers-regular', 2.8],
-      }[key];
-      if (detail) {
-        const tex = await new THREE.TextureLoader().loadAsync(TEXTURE_URLS[detail[0]]);
+      if (file.png) {
+        const tex = await new THREE.TextureLoader().loadAsync(file.png);
         tex.flipY = false;
-        garment.detail = { texture: tex, gain: detail[1] };
+        garment.detail = { texture: tex, gain: file.gain };
       }
       garments.set(key, garment);
     }

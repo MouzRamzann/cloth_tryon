@@ -7,30 +7,11 @@ import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import { File } from 'expo-file-system';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { garmentFromScene, type AuthoredGarment } from '@/lib/human3d/authored';
+import { garmentFromScene, type AuthoredGarment, type GarmentSource } from '@/lib/human3d/authored';
 
 import { gpuTexture } from './humanAssets';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const GARMENTS: Record<string, number> = {
-  'crew-neck-tshirt|regular': require('../../../assets/models/garments/crew-neck-tshirt-regular.glb'),
-  'straight-jeans|straight': require('../../../assets/models/garments/straight-jeans-straight.glb'),
-  'low-top-sneakers|regular': require('../../../assets/models/garments/low-top-sneakers-regular.glb'),
-  'boots|regular': require('../../../assets/models/garments/boots-regular.glb'),
-  'loafers|regular': require('../../../assets/models/garments/loafers-regular.glb'),
-};
-/** Surface-detail textures (leather grain, stitching) and 1 / their mean brightness. */
-const TEXTURES: Record<string, { module: number; gain: number }> = {
-  'boots|regular': {
-    module: require('../../../assets/models/garments/boots-regular.png'),
-    gain: 5,
-  },
-  'loafers|regular': {
-    module: require('../../../assets/models/garments/loafers-regular.png'),
-    gain: 2.8,
-  },
-};
-/* eslint-enable @typescript-eslint/no-require-imports */
+import { GARMENT_FILES } from './garments.generated';
 
 async function loadOne(module: number): Promise<AuthoredGarment | null> {
   const asset = await Asset.fromModule(module).downloadAsync();
@@ -39,21 +20,39 @@ async function loadOne(module: number): Promise<AuthoredGarment | null> {
   return garmentFromScene(gltf.scene);
 }
 
-/** Loads every draped garment; ones that fail are skipped (the app falls back to body shells). */
-export async function loadGarmentLibrary(
+/**
+ * Loads draped garments on demand and caches them. `onLoaded` fires when one finishes, so the
+ * view can redraw. Unknown garments (accessories) resolve to null straight away.
+ */
+export function createGarmentSource(
   gl: ExpoWebGLRenderingContext,
-): Promise<Map<string, AuthoredGarment>> {
-  const out = new Map<string, AuthoredGarment>();
-  for (const [key, module] of Object.entries(GARMENTS)) {
-    try {
-      const g = await loadOne(module);
-      if (!g) continue;
-      const tex = TEXTURES[key];
-      if (tex) g.detail = { texture: await gpuTexture(gl, tex.module), gain: tex.gain };
-      out.set(key, g);
-    } catch (e) {
-      console.warn('[garments] could not load', key, e);
-    }
-  }
-  return out;
+  onLoaded: () => void,
+): GarmentSource {
+  const cache = new Map<string, AuthoredGarment | 'pending' | null>();
+  const fileFor = (id: string, fit: string | undefined) => {
+    const exact = `${id}|${fit ?? ''}`;
+    if (GARMENT_FILES[exact]) return exact;
+    return Object.keys(GARMENT_FILES).find((k) => k.startsWith(`${id}|`)) ?? null;
+  };
+  return (id, fit) => {
+    const key = fileFor(id, fit);
+    if (!key) return null;
+    const hit = cache.get(key);
+    if (hit !== undefined) return hit;
+    cache.set(key, 'pending');
+    const file = GARMENT_FILES[key]!;
+    (async () => {
+      try {
+        const g = await loadOne(file.model);
+        if (g && file.detail)
+          g.detail = { texture: await gpuTexture(gl, file.detail.texture), gain: file.detail.gain };
+        cache.set(key, g);
+      } catch (e) {
+        console.warn('[garments] could not load', key, e);
+        cache.set(key, null);
+      }
+      onLoaded();
+    })();
+    return 'pending';
+  };
 }

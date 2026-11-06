@@ -31,6 +31,8 @@ FIT = argv[argv.index("--fit") + 1] if "--fit" in argv else "regular"
 HUMAN_GLB = os.path.join(HERE, "..", "..", "assets", "models", "human.glb")
 
 P = eb.PART_IDS
+THREAD = (0.78, 0.55, 0.22)   # contrast topstitch thread
+FABRIC = (-1.0, -1.0, -1.0)   # drawn in the garment's own fabric colour
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +61,13 @@ def static_body():
     o = bpy.data.objects.new("body", mesh)
     bpy.context.scene.collection.objects.link(o)
     BODY["obj"] = o
+    BODY["parts"] = [int(p) for p in parts]
+    # The neck bone sits toward the back of the neck; necklines centre on the neck itself.
+    base = [mesh.vertices[i].co for i, p in enumerate(parts) if int(p) == P["neck"] and ts[i] < 0.2]
+    c = sum(base, Vector()) / len(base)
+    LM["neck_bone"] = LM["neck"].copy()
+    LM["neck"] = Vector((0.0, c.y, LM["neck"].z))
+    print("neck centre moved by", round(c.y - LM["neck_bone"].y, 3), "m")
     return o, [int(p) for p in parts], ts
 
 
@@ -195,7 +204,12 @@ def loosen_sleeves(obj, src, parts, ts, body_co, ease):
             d = v.co - axis[b]
             r = d.length
             # Ease fades in from the armpit, so the sleeve doesn't start inside the body side.
-            want = min(max(run[b], r) + ease * min(1.0, b / 6), r + 0.035)
+            if b <= 20:
+                want = min(max(run[b], r) + ease * min(1.0, b / 6), r + 0.035)
+            else:
+                # Forearm: taper from the elbow's width toward the wrist.
+                elbow = run.get(20, r)
+                want = min(max(r + ease * 0.7, elbow * (1 - 0.4 * (b - 20) / 20)), r + 0.03)
             if r > 1e-6:
                 v.co = axis[b] + d * (want / r)
 
@@ -205,6 +219,9 @@ def loosen_sleeves(obj, src, parts, ts, body_co, ease):
 # ---------------------------------------------------------------------------
 
 FABRICS = {
+    "fleece": dict(mass=0.32, tension=14, compression=14, shear=8, bending=1.2),
+    "shirting": dict(mass=0.14, tension=30, compression=30, shear=18, bending=0.8),
+    "nylon": dict(mass=0.22, tension=35, compression=20, shear=12, bending=0.5),
     # mass kg/m², stiffness: tension, compression, shear, bending
     "jersey": dict(mass=0.18, tension=15, compression=15, shear=8, bending=0.6),
     "denim": dict(mass=0.45, tension=40, compression=40, shear=30, bending=6.0),
@@ -263,6 +280,20 @@ BODY = {}
 TRIMS = {}
 
 
+def trims():
+    """The garment's shared trim builder (stitching, edges, hardware)."""
+    if "t" not in TRIMS:
+        TRIMS["t"] = Trims()
+    return TRIMS["t"]
+
+
+def trims_object():
+    """Turn collected trims into the 'trim' object (once)."""
+    if "t" in TRIMS and "obj" not in TRIMS:
+        TRIMS["obj"] = TRIMS.pop("t").to_object()
+    return TRIMS.get("obj")
+
+
 def push_out(obj, gap=0.004):
     """Move any fabric that ended up inside (or touching) the real body to `gap` outside it."""
     body = BODY["obj"]
@@ -293,9 +324,17 @@ def smooth_subdivide(obj):
     bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def simulate(obj, body, fabric, frames=60, pin=None):
+def simulate(obj, body, fabric, frames=60, pin=None, shrink=None, colliders=(), smooth_body=True):
+    """Cloth-simulate `obj` on the body. `pin`: vertex indices held in place. `shrink`: {vertex:
+    0..1} gathered in by up to 18 % (rib hems and cuffs). `colliders`: other garments it rests on."""
     rest = edge_lengths(obj)
-    body = smooth_collider(body)
+    body = smooth_collider(body) if smooth_body else body
+    extra = []
+    for c in colliders:
+        m = c.modifiers.new("collision", "COLLISION")
+        c.collision.thickness_outer = 0.004
+        c.collision.cloth_friction = 3.0
+        extra.append((c, m))
     bpy.context.view_layer.objects.active = body
     col = body.modifiers.new("collision", "COLLISION")
     body.collision.thickness_outer = 0.006
@@ -312,6 +351,14 @@ def simulate(obj, body, fabric, frames=60, pin=None):
     s.shear_stiffness = f["shear"]
     s.bending_stiffness = f["bending"]
     s.air_damping = 2.0
+    if shrink:
+        sg = obj.vertex_groups.new(name="shrink")
+        for i, w in shrink.items():
+            sg.add([i], w, "REPLACE")
+        s.vertex_group_shrink = "shrink"
+        # Blender applies shrink_max to unweighted cloth and shrink_min to fully weighted cloth.
+        s.shrink_min = 0.18
+        s.shrink_max = 0.0
     if pin:
         g = obj.vertex_groups.new(name="pin")
         g.add(pin, 1.0, "REPLACE")
@@ -328,7 +375,12 @@ def simulate(obj, body, fabric, frames=60, pin=None):
     for fr in range(1, frames + 1):
         scene.frame_set(fr)
     bpy.ops.object.modifier_apply(modifier=cloth.name)
-    bpy.data.objects.remove(body, do_unlink=True)
+    if smooth_body:
+        bpy.data.objects.remove(body, do_unlink=True)
+    else:
+        body.modifiers.remove(col)
+    for c, m in extra:
+        c.modifiers.remove(m)
     despike(obj, rest)
     push_out(obj)
     # Relax solver noise (tiny crinkles) while keeping real folds.
@@ -381,9 +433,30 @@ def add_rib(obj, kind_wanted, height, lean):
     bm.free()
 
 
-def finish(obj, thickness=0.0, cuff_accent=0.018, hem_accent=0.0, top_accent=0.0):
-    """Edge distance + accent attributes per vertex, consistent normals, then fabric thickness."""
+def finish(obj, thickness=0.0, cuff_accent=0.018, hem_accent=0.0, top_accent=0.0, edge=0.0018,
+           stitch_rgb=FABRIC):
+    """Straightened, finished edges; edge distance + accent attributes per vertex; normals."""
+    smooth_boundaries(obj, iterations=8, k=0.5)
     push_out(obj)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    for kind, loop in classify_loops(bm):
+        # Finished edge: the folded hem / binding gives the cut edge real thickness.
+        trims().stitch([(v.co.copy(), v.normal.copy()) for v in loop], radius=edge, lift=0.0,
+                       rgb=FABRIC, closed=True)
+        # A row of stitching just inside it.
+        inner = []
+        for v in loop:
+            into = Vector()
+            for e in v.link_edges:
+                if not e.is_boundary:
+                    into += (e.other_vert(v).co - v.co).normalized()
+            if into.length > 1e-6:
+                inner.append((v.co + into.normalized() * 0.009, v.normal.copy()))
+        if stitch_rgb is not None and len(inner) > 4:
+            trims().stitch(inner, radius=0.0005, lift=0.0008, rgb=stitch_rgb, closed=True)
+    bm.free()
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.verts.ensure_lookup_table()
@@ -445,8 +518,6 @@ def finish(obj, thickness=0.0, cuff_accent=0.018, hem_accent=0.0, top_accent=0.0
 # Trims: topstitching, belt loops, rivets, buttons (real geometry on the draped surface)
 # ---------------------------------------------------------------------------
 
-THREAD = (0.78, 0.55, 0.22)   # contrast topstitch thread
-FABRIC = (-1.0, -1.0, -1.0)   # drawn in the garment's own fabric colour
 METAL = (0.62, 0.55, 0.42)    # plain brass hardware, no marks
 
 
@@ -573,28 +644,23 @@ class Trims:
         return o
 
 
-def jeans_trims(obj, waist_z, crotch_z, hem_z):
+def jeans_trims(obj, waist_z, crotch_z, hem_z, style="jeans"):
+    """Trouser construction. style: jeans (contrast thread, rivets, curved pockets, five-sided back
+    pockets, yoke), chinos (tonal thread, slanted pockets, back welt pockets), cargo (chinos plus
+    flapped side cargo pockets and flapped back pockets)."""
     surf = Surface(obj)
-    t = Trims()
+    t = trims()
+    thread = THREAD if style == "jeans" else FABRIC
     cy = sum(v.co.y for v in obj.data.vertices) / len(obj.data.vertices)
     # Waistband: two rows of stitching around the top, belt loops.
     for dz in (0.006, 0.034):
         ring = surf.ring(waist_z - dz, 0.0, cy)
-        t.stitch(ring, closed=True)
+        t.stitch(ring, closed=True, rgb=thread)
     for ang in (-40, 40, -95, 95, -150, 150, 180):
         h = surf.at_angle(waist_z - 0.02, 0.0, cy, ang)
         if h:
             t.box(h[0], h[1], Vector((0, 0, 1)), (0.011, 0.048, 0.004), FABRIC)
-    # Fabric thickness at the waistband top and the hems: a rolled edge in the fabric colour.
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    for kind, loop in classify_loops(bm):
-        pts = []
-        for v in loop:
-            n = v.normal.copy() if v.normal.length > 0.5 else Vector((0, 0, 1))
-            pts.append((v.co.copy(), n))
-        t.stitch(pts, radius=0.0022, lift=0.0, rgb=FABRIC, closed=True)
-    bm.free()
+
     # Fly: J-shaped double stitch, left of centre, and the button.
     for off in (0.0, 0.006):
         pts = []
@@ -605,48 +671,89 @@ def jeans_trims(obj, waist_z, crotch_z, hem_z):
             h = surf.from_dir(x, z, 1)
             if h:
                 pts.append(h)
-        t.stitch(pts)
+        t.stitch(pts, rgb=thread)
     h = surf.from_dir(0.0, waist_z - 0.02, 1)
     if h:
-        t.stud(h[0], h[1], 0.0075, 0.004, METAL)
-    # Front pockets: curved openings from the waistband to the side, with rivets.
+        t.stud(h[0], h[1], 0.0075, 0.004, METAL if style == "jeans" else BUTTON)
+    # Front pockets: curved (jeans) or slanted (chinos, cargo) openings.
     for side in (1, -1):
         pts = []
         for i in range(20):
             k = i / 19
-            x = side * (0.085 + 0.09 * math.sin(k * math.pi / 2))
-            z = waist_z - 0.035 - 0.08 * (1 - math.cos(k * math.pi / 2))
+            if style == "jeans":
+                x = side * (0.085 + 0.09 * math.sin(k * math.pi / 2))
+                z = waist_z - 0.035 - 0.08 * (1 - math.cos(k * math.pi / 2))
+            else:
+                x = side * (0.105 + 0.06 * k)
+                z = waist_z - 0.035 - 0.15 * k
             h = surf.from_dir(x, z, 1)
             if h:
                 pts.append(h)
-        t.stitch(pts)
-        if pts:
+        t.stitch(pts, rgb=thread)
+        if pts and style == "jeans":
             t.stud(pts[0][0], pts[0][1], 0.003, 0.002, METAL)
-    # Back pockets: five-sided patches, double stitched.
-    for side in (1, -1):
-        cx = side * 0.085
-        top, bot = waist_z - 0.07, waist_z - 0.21
-        shape = [(-0.07, top), (0.07, top), (0.062, bot + 0.03), (0.0, bot), (-0.062, bot + 0.03)]
-        for inset in (0.0, 0.005):
+    if style == "jeans":
+        # Back pockets: five-sided patches, double stitched.
+        for side in (1, -1):
+            cx = side * 0.085
+            top, bot = waist_z - 0.07, waist_z - 0.21
+            shape = [(-0.07, top), (0.07, top), (0.062, bot + 0.03), (0.0, bot), (-0.062, bot + 0.03)]
+            for inset in (0.0, 0.005):
+                pts = []
+                for a, b in zip(shape, shape[1:] + shape[:1]):
+                    for i in range(10):
+                        k = i / 10
+                        x = cx + (a[0] + (b[0] - a[0]) * k) * (1 - inset * 6)
+                        z = a[1] + (b[1] - a[1]) * k - inset * (1 if a[1] == top and b[1] == top else 0)
+                        h = surf.from_dir(x, z, -1)
+                        if h:
+                            pts.append(h)
+                t.stitch(pts, closed=True)
+        # Back yoke seam.
+        pts = []
+        for i in range(40):
+            x = -0.17 + 0.34 * i / 39
+            z = waist_z - 0.05 - 0.045 * (1 - abs(x) / 0.17)
+            h = surf.from_dir(x, z, -1)
+            if h:
+                pts.append(h)
+        t.stitch(pts)
+    else:
+        # Back welt pockets: a narrow slit (two rows) and a button.
+        for side in (1, -1):
+            for dz in (0.0, 0.008):
+                pts = [h for h in (surf.from_dir(side * 0.085 + (k / 12 - 0.5) * 0.12, waist_z - 0.08 - dz, -1)
+                                   for k in range(13)) if h]
+                t.stitch(pts, radius=0.0009, rgb=FABRIC)
+            h = surf.from_dir(side * 0.085, waist_z - 0.065, -1)
+            if h:
+                t.stud(h[0], h[1], 0.005, 0.002, BUTTON)
+    if style == "cargo":
+        # Flapped cargo pockets on the outer thighs.
+        for side in (1, -1):
+            z0 = (waist_z + crotch_z) / 2 - 0.12
             pts = []
-            for a, b in zip(shape, shape[1:] + shape[:1]):
-                for i in range(10):
-                    k = i / 10
-                    x = cx + (a[0] + (b[0] - a[0]) * k) * (1 - inset * 6)
-                    z = a[1] + (b[1] - a[1]) * k - inset * (1 if a[1] == top and b[1] == top else 0)
-                    h = surf.from_dir(x, z, -1)
-                    if h:
-                        pts.append(h)
-            t.stitch(pts, closed=True)
-    # Back yoke seam.
-    pts = []
-    for i in range(40):
-        x = -0.17 + 0.34 * i / 39
-        z = waist_z - 0.05 - 0.045 * (1 - abs(x) / 0.17)
-        h = surf.from_dir(x, z, -1)
-        if h:
-            pts.append(h)
-    t.stitch(pts)
+            for k in range(41):
+                u = k / 40
+                # rectangle 0.17 tall x 0.14 deep around the side of the thigh, cast from the side
+                if u < 0.25:
+                    zz, yy = z0, -0.07 + 0.56 * u
+                elif u < 0.5:
+                    zz, yy = z0 - 0.17 * (u - 0.25) / 0.25, 0.07
+                elif u < 0.75:
+                    zz, yy = z0 - 0.17, 0.07 - 0.56 * (u - 0.5)
+                else:
+                    zz, yy = z0 - 0.17 + 0.17 * (u - 0.75) / 0.25, -0.07
+                hit = surf.tree.ray_cast(Vector((side * 1.0, cy + yy, zz)), Vector((-side, 0, 0)))
+                if hit[0] is not None:
+                    pts.append((hit[0], hit[1]))
+            t.stitch(pts, radius=0.0014, lift=0.004, rgb=FABRIC, closed=True)
+            flap = []
+            for k in range(21):
+                hit = surf.tree.ray_cast(Vector((side * 1.0, cy - 0.075 + 0.15 * k / 20, z0 + 0.012)), Vector((-side, 0, 0)))
+                if hit[0] is not None:
+                    flap.append((hit[0], hit[1]))
+            t.stitch(flap, radius=0.0035, lift=0.006, rgb=FABRIC)
     # Outseams down both legs and hem stitching.
     for side in (1, -1):
         pts = []
@@ -657,8 +764,8 @@ def jeans_trims(obj, waist_z, crotch_z, hem_z):
             if hit[0] is not None:
                 pts.append((hit[0], hit[1]))
             z -= 0.01
-        t.stitch(pts)
-    return t.to_object()
+        t.stitch(pts, rgb=thread)
+
 
 
 # ---------------------------------------------------------------------------
@@ -674,29 +781,304 @@ def neckline_keep(co, front_drop, back_drop, width):
     return not (d < width and co.z > n.z - drop)
 
 
-def tee(body, parts, ts):
+def armpit_z():
+    return LM["shoulder_l"].z - 0.11
+
+
+def v_keep(co, depth, width):
+    """False inside a V opening at the front: `depth` below the neck base, `width` at the top."""
+    n = LM["neck"]
+    if co.y > n.y + 0.02:  # back half: plain round neck
+        return True
+    top = n.z + 0.02
+    bottom = n.z - depth
+    if co.z < bottom:
+        return True
+    half = width * (co.z - bottom) / (top - bottom)
+    return abs(co.x - n.x) > half
+
+
+def make_top(body, parts, ts, *, hem=-0.03, sleeve=0.55, neck=("crew", 0.055, 0.018, 0.078),
+             ease=0.008, sleeve_ease=0.02, drape_from=0.72, fabric="jersey", frames=60,
+             tank=False, cuff_rib=0.0, hem_rib=0.0, length_extra=0.0):
+    """Any top: torso from `hem` (m relative to the hip joints) to the neckline, sleeves to arm t
+    `sleeve` (0 shoulder, 1 elbow, 2 wrist; 0 = sleeveless). `cuff_rib` / `hem_rib`: height of a
+    gathered rib band (bombers, sweatshirts)."""
     body_co = [v.co.copy() for v in body.data.vertices]
     hip_z = (LM["hip_l"].z + LM["hip_r"].z) / 2
-    hem_z = hip_z - 0.03
-    sleeve = 0.55
+    hem_z = hip_z + hem
+    kind = neck[0]
+
+    def neck_ok(co):
+        if kind == "crew":
+            return neckline_keep(co, neck[1], neck[2], neck[3])
+        if kind == "v":  # ("v", depth, width): round at the back, V at the front
+            return neckline_keep(co, 0.02, 0.018, 0.08) and v_keep(co, neck[1], neck[2])
+        return True
 
     def keep(i):
         co, p = body_co[i], parts[i]
         if p in (P["torso"], P["upperleg"]):
-            return co.z >= hem_z and neckline_keep(co, 0.055, 0.018, 0.078)
-        return p == P["upperarm"] and ts[i] <= sleeve
+            if co.z < hem_z or not neck_ok(co):
+                return False
+            if tank and co.z > armpit_z() - 0.02:
+                # Straps: only the band between the neckline and the armhole.
+                return abs(co.x) < tank
+            return True
+        if sleeve <= 0:
+            return False
+        return p in (P["upperarm"], P["lowerarm"]) and ts[i] <= sleeve
 
     obj, src = region_mesh(body, keep)
     smooth_boundaries(obj)
-    # Hangs from the chest and shoulder blades.
     tpart = [P["torso"] if parts[i] == P["upperleg"] and body_co[i].z > hem_z - 0.05 else parts[i]
              for i in range(len(parts))]
-    loosen_torso(obj, src, tpart, ts, body_co, ease=0.008, drape_from=0.72)
-    loosen_sleeves(obj, src, parts, ts, body_co, ease=0.02)
-    simulate(obj, body, "jersey", frames=60)
+    loosen_torso(obj, src, tpart, ts, body_co, ease=ease, drape_from=drape_from)
+    if sleeve > 0:
+        loosen_sleeves(obj, src, parts, ts, body_co, ease=sleeve_ease)
+    # Rib bands are knitted tighter: pull them in to the skin (their cut lengths stay short, so
+    # the cloth above them blouses over, as on a bomber or a sweatshirt).
+    if hem_rib or cuff_rib:
+        for vi, si in enumerate(src):
+            co = body_co[si]
+            rib = (hem_rib and parts[si] in (P["torso"], P["upperleg"]) and co.z < hem_z + hem_rib) or (
+                cuff_rib and parts[si] in (P["upperarm"], P["lowerarm"]) and ts[si] > sleeve - cuff_rib)
+            if rib:
+                v = obj.data.vertices[vi]
+                v.co = body_co[si] + (v.co - body_co[si]) * 0.25
+    # A top rests on the shoulders: hold the shoulder line so the cloth can't slide off.
+    n = LM["neck"]
+    pin = [vi for vi, si in enumerate(src)
+           if body_co[si].z > n.z - 0.05 and math.hypot(body_co[si].x - n.x, body_co[si].y - n.y) < 0.14]
+    simulate(obj, body, fabric, frames=frames, pin=pin)
+    TOP["hem_z"], TOP["hem_rib"], TOP["cuff_rib"], TOP["sleeve"] = hem_z, hem_rib, cuff_rib, sleeve
+    return obj
+
+
+TOP = {}
+BUTTON = (0.9, 0.88, 0.83)
+DARK_METAL = (0.32, 0.31, 0.3)
+
+
+def add_collar(obj, width=0.05, stand=0.012, accent=True):
+    """A shirt collar around the neck opening: a band that stands up `stand` then turns down and
+    lies on the shoulders, `width` wide. Along a V opening it becomes the lapel (camp collar)."""
+    surf = Surface(obj)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    acc = bm.faces.layers.int.get("accent") or bm.faces.layers.int.new("accent")
+    n = LM["neck"]
+    neck = next((l for k, l in classify_loops(bm) if k == "neck"), None)
+    if neck is None:
+        bm.free()
+        return
+    rows = [neck]
+    ring_up, ring_fold, ring_out = [], [], []
+    for v in neck:
+        d = Vector((v.co.x - n.x, v.co.y - n.y, 0))
+        d = d.normalized() if d.length > 1e-6 else Vector((0, 1, 0))
+        # Lower on the front (lapel side), standing at the back.
+        front = max(0.0, -d.y)
+        st = stand * (1 - 0.7 * front)
+        up = v.co + Vector((0, 0, st)) + d * 0.003
+        fold = v.co + Vector((0, 0, st + 0.004)) + d * 0.010
+        leaf = v.co + d * (0.012 + 0.35 * width) + Vector((0, 0, st - width))
+        loc, nrm, _i, _d = surf.tree.find_nearest(leaf)
+        if loc is not None:
+            leaf = loc + nrm * 0.005
+        ring_up.append(bm.verts.new(up))
+        ring_fold.append(bm.verts.new(fold))
+        ring_out.append(bm.verts.new(leaf))
+    rows += [ring_up, ring_fold, ring_out]
+    m = len(neck)
+    for r0, r1 in zip(rows, rows[1:]):
+        for i in range(m - 1):
+            f = bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
+            f[acc] = 1 if accent else 0
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def placket(obj, top_z, bottom_z, buttons=6, rgb=BUTTON, stitch=FABRIC):
+    """Centre-front button placket: two stitch lines and evenly spaced buttons."""
+    surf = Surface(obj)
+    t = trims()
+    for x in (-0.016, 0.016):
+        pts = [h for h in (surf.from_dir(x, top_z - k * (top_z - bottom_z) / 40, 1) for k in range(41)) if h]
+        t.stitch(pts, radius=0.0005, rgb=stitch)
+    for k in range(buttons):
+        z = top_z - 0.02 - k * (top_z - bottom_z - 0.06) / max(1, buttons - 1)
+        h = surf.from_dir(0.0, z, 1)
+        if h:
+            t.stud(h[0] + h[1] * 0.001, h[1], 0.0058, 0.0025, rgb)
+
+
+def zip_front(obj, top_z, bottom_z):
+    """Centre-front zip: tape, teeth and a pull."""
+    surf = Surface(obj)
+    t = trims()
+    pts = [h for h in (surf.from_dir(0.0, bottom_z + k * (top_z - bottom_z) / 60, 1) for k in range(61)) if h]
+    t.stitch(pts, radius=0.0028, lift=0.001, rgb=DARK_METAL)
+    for x in (-0.009, 0.009):
+        side = [h for h in (surf.from_dir(x, bottom_z + k * (top_z - bottom_z) / 40, 1) for k in range(41)) if h]
+        t.stitch(side, radius=0.0005, lift=0.0008, rgb=FABRIC)
+    if pts:
+        p, nrm = pts[-1]
+        t.box(p + nrm * 0.004 - Vector((0, 0, 0.02)), nrm, Vector((0, 0, 1)), (0.009, 0.026, 0.003), DARK_METAL)
+
+
+def patch_pocket(obj, cx, top, w, h, front=1, flap=False):
+    """A stitched patch pocket (outline, double top edge, optional flap with a button)."""
+    surf = Surface(obj)
+    t = trims()
+    shape = [(-w / 2, top), (w / 2, top), (w / 2, top - h), (-w / 2, top - h)]
+    pts = []
+    for a, b in zip(shape, shape[1:] + shape[:1]):
+        for i in range(12):
+            k = i / 12
+            hit = surf.from_dir(cx + a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, front)
+            if hit:
+                pts.append(hit)
+    t.stitch(pts, radius=0.0006, lift=0.0012, closed=True)
+    if flap:
+        f = [h_ for h_ in (surf.from_dir(cx - w / 2 + w * i / 20, top - 0.012 - 0.01 * (1 - abs(i - 10) / 10), front)
+                           for i in range(21)) if h_]
+        t.stitch(f, radius=0.0012, lift=0.0015, rgb=FABRIC)
+        hit = surf.from_dir(cx, top - 0.02, front)
+        if hit:
+            t.stud(hit[0] + hit[1] * 0.002, hit[1], 0.005, 0.002, BUTTON)
+    return pts
+
+
+def add_hood(body, garment):
+    """A hood worn down: a double layer of fleece lying on the upper back, rounded at the bottom,
+    rising to the neckline at the sides, settled by the cloth solver onto the hoodie."""
+    body_co = [v.co for v in body.data.vertices]
+    parts = BODY["parts"]
+    n = LM["neck"]
+    top, depth, half = n.z + 0.03, 0.24, 0.13
+
+    def keep(i):
+        co = body_co[i]
+        if parts[i] not in (P["torso"], P["neck"]) or co.y < n.y + 0.01:
+            return False
+        return (co.x / half) ** 2 + ((top - co.z) / depth) ** 2 < 1.0 and co.z < top
+    hood, _src = region_mesh(body, keep)
+    hood.name = "hood"
+    smooth_boundaries(hood)
+    bm = bmesh.new()
+    bm.from_mesh(hood.data)
+    bm.normal_update()
+    for v in bm.verts:
+        # Lies over the hoodie, fuller in the middle where the hood's fabric gathers.
+        k = 1 - min(1.0, abs(v.co.x) / half)
+        v.co = v.co + v.normal * (0.024 + 0.016 * k)
+    bm.to_mesh(hood.data)
+    bm.free()
+    pin = [v.index for v in hood.data.vertices if v.co.z > top - 0.035]
+    simulate(hood, body, "fleece", frames=30, pin=pin, colliders=(garment,), smooth_body=False)
+    push_out(hood, 0.03)
+    # Centre seam down the hood.
+    surf = Surface(hood)
+    seam = [h for h in (surf.from_dir(0.0, top - 0.01 - k * (depth - 0.03) / 20, -1) for k in range(21)) if h]
+    trims().stitch(seam, radius=0.0007, lift=0.001, rgb=FABRIC)
+    bpy.ops.object.select_all(action="DESELECT")
+    garment.select_set(True)
+    hood.select_set(True)
+    bpy.context.view_layer.objects.active = garment
+    bpy.ops.object.join()
+    return garment
+
+
+def camp_shirt(body, parts, ts, fit="regular"):
+    spec = {
+        "regular": dict(hem=-0.06, sleeve=0.6, ease=0.012, sleeve_ease=0.035),
+        "relaxed": dict(hem=-0.09, sleeve=0.72, ease=0.025, sleeve_ease=0.045, drape_from=0.8),
+    }[fit]
+    obj = make_top(body, parts, ts, neck=("crew", 0.07, 0.012, 0.062), fabric="shirting", **spec)
+    add_collar(obj, width=0.045, stand=0.01)
+    smooth_subdivide(obj)
+    finish(obj, cuff_accent=0.0, edge=0.0015)
+    placket(obj, LM["neck"].z - 0.07, TOP["hem_z"] + 0.02, buttons=6)
+    return obj
+
+
+def overshirt(body, parts, ts, fit="regular"):
+    spec = {
+        "regular": dict(hem=-0.08, ease=0.02, sleeve_ease=0.03),
+        "oversized": dict(hem=-0.12, ease=0.035, sleeve_ease=0.045, drape_from=0.8),
+    }[fit]
+    obj = make_top(body, parts, ts, sleeve=1.92, neck=("crew", 0.03, 0.012, 0.062),
+                   fabric="twill", **spec)
+    add_collar(obj, width=0.038, stand=0.026)
+    smooth_subdivide(obj)
+    finish(obj, cuff_accent=0.05, edge=0.002)
+    placket(obj, LM["neck"].z - 0.02, TOP["hem_z"] + 0.02, buttons=7)
+    for side in (1, -1):
+        patch_pocket(obj, side * 0.09, LM["neck"].z - 0.1, 0.11, 0.13, flap=True)
+    return obj
+
+
+def hoodie(body, parts, ts, fit="regular"):
+    spec = {
+        "regular": dict(hem=-0.05, ease=0.018, sleeve_ease=0.03),
+        "oversized": dict(hem=-0.1, ease=0.035, sleeve_ease=0.05, drape_from=0.82),
+    }[fit]
+    obj = make_top(body, parts, ts, sleeve=1.96, neck=("crew", 0.03, 0.012, 0.072), fabric="fleece",
+                   cuff_rib=0.25, hem_rib=0.065, **spec)
+    obj = add_hood(body, obj)
+    smooth_subdivide(obj)
+    finish(obj, cuff_accent=0.06, hem_accent=0.065, edge=0.0025)
+    zip_front(obj, LM["neck"].z + 0.01, TOP["hem_z"] + 0.005)
+    surf = Surface(obj)
+    t = trims()
+    # Split front pockets and drawcords.
+    for side in (1, -1):
+        pts = [h for h in (surf.from_dir(side * (0.05 + 0.03 * k / 20), TOP["hem_z"] + 0.09 + 0.12 * k / 20, 1)
+                           for k in range(21)) if h]
+        t.stitch(pts, radius=0.0012, lift=0.0015, rgb=FABRIC)
+        cord = [h for h in (surf.from_dir(side * 0.035, LM["neck"].z + 0.005 - 0.2 * k / 20, 1) for k in range(21)) if h]
+        t.stitch([(p + nrm * 0.006, nrm) for p, nrm in cord], radius=0.0028, lift=0.0, rgb=BUTTON)
+    return obj
+
+
+def bomber(body, parts, ts, fit="regular"):
+    spec = {
+        "regular": dict(hem=0.0, ease=0.028, sleeve_ease=0.04),
+        "oversized": dict(hem=-0.03, ease=0.045, sleeve_ease=0.055, drape_from=0.82),
+    }[fit]
+    obj = make_top(body, parts, ts, sleeve=1.96, neck=("crew", 0.035, 0.015, 0.075), fabric="nylon",
+                   cuff_rib=0.28, hem_rib=0.07, **spec)
+    add_rib(obj, "neck", height=0.03, lean=0.004)
+    smooth_subdivide(obj)
+    finish(obj, cuff_accent=0.07, hem_accent=0.07, edge=0.0028)
+    zip_front(obj, LM["neck"].z + 0.03, TOP["hem_z"] + 0.005)
+    # Sleeve pocket on the left upper arm.
+    return obj
+
+
+def tee(body, parts, ts, fit="regular"):
+    spec = {
+        "slim": dict(hem=-0.01, sleeve=0.5, ease=0.004, sleeve_ease=0.012),
+        "regular": dict(hem=-0.03, sleeve=0.55, ease=0.008, sleeve_ease=0.02),
+        "oversized": dict(hem=-0.08, sleeve=0.9, ease=0.022, sleeve_ease=0.035, drape_from=0.8),
+    }[fit]
+    obj = make_top(body, parts, ts, **spec)
     add_rib(obj, "neck", height=0.016, lean=0.006)
     smooth_subdivide(obj)
     finish(obj)
+    return obj
+
+
+def tank(body, parts, ts, fit="regular"):
+    spec = {
+        "slim": dict(hem=-0.02, ease=0.003),
+        "regular": dict(hem=-0.05, ease=0.008),
+    }[fit]
+    obj = make_top(body, parts, ts, sleeve=0, neck=("crew", 0.11, 0.04, 0.072), tank=0.135, **spec)
+    smooth_subdivide(obj)
+    finish(obj, cuff_accent=0.012)
     return obj
 
 
@@ -738,7 +1120,8 @@ def loosen_legs(obj, src, parts, ts, body_co, ease, taper_to, knee_ease):
             v.co = v.co + d.normalized() * (want - r)
 
 
-def pants(body, parts, ts, rise=0.07, hem_above_ankle=0.0, ease=0.012, taper=0.12, knee_ease=0.02):
+def pants(body, parts, ts, rise=0.07, hem_above_ankle=0.0, ease=0.012, taper=0.12, knee_ease=0.02,
+          fabric="denim", details="jeans", stack=0.0):
     body_co = [v.co.copy() for v in body.data.vertices]
     hip_z = (LM["hip_l"].z + LM["hip_r"].z) / 2
     waist_z = hip_z + rise
@@ -753,23 +1136,61 @@ def pants(body, parts, ts, rise=0.07, hem_above_ankle=0.0, ease=0.012, taper=0.1
     obj, src = region_mesh(body, keep)
     smooth_boundaries(obj)
     loosen_legs(obj, src, parts, ts, body_co, ease, taper, knee_ease)
-    # The waistband holds the trousers up: pin the top 3.5 cm.
+    # The waistband holds the trousers up: pin the top 3.5 cm. Extra length below the ankle comes
+    # to rest on the shoe and stacks into folds.
     pin = [v.index for v in obj.data.vertices if v.co.z > waist_z - 0.035]
-    simulate(obj, body, "denim", frames=50, pin=pin)
+    floor = None
+    if stack:
+        for v in obj.data.vertices:
+            if v.co.z < LM["ankle_l"].z + 0.06:
+                v.co.z -= stack * (LM["ankle_l"].z + 0.06 - v.co.z) / 0.06
+        me = bpy.data.meshes.new("floor")
+        me.from_pydata([(-1, -1, 0.045), (1, -1, 0.045), (1, 1, 0.045), (-1, 1, 0.045)], [], [(0, 1, 2, 3)])
+        floor = bpy.data.objects.new("floor", me)
+        bpy.context.scene.collection.objects.link(floor)
+    simulate(obj, body, fabric, frames=60 if stack else 50, pin=pin, colliders=(floor,) if floor else ())
+    if floor:
+        bpy.data.objects.remove(floor, do_unlink=True)
+        hem_z = min(v.co.z for v in obj.data.vertices)
     smooth_subdivide(obj)
-    finish(obj, cuff_accent=0.0, top_accent=0.04)
+    thread = THREAD if details == "jeans" else FABRIC
+    finish(obj, cuff_accent=0.0, top_accent=0.04, edge=0.0024, stitch_rgb=thread)
     crotch_z = min(v.co.z for v in body.data.vertices if abs(v.co.x) < 0.01 and v.co.z > hem_z + 0.3)
-    TRIMS["obj"] = jeans_trims(obj, waist_z, crotch_z, hem_z)
+    jeans_trims(obj, waist_z, crotch_z, hem_z, style=details)
     return obj
 
 
-def jeans(body, parts, ts):
-    return pants(body, parts, ts)
+def jeans(body, parts, ts, fit="straight"):
+    spec = {
+        "slim": dict(ease=0.006, taper=0.3, knee_ease=0.004, stack=0.05),
+        "straight": dict(stack=0.04),
+        "relaxed": dict(ease=0.02, taper=0.05, knee_ease=0.035, stack=0.04),
+    }[fit]
+    return pants(body, parts, ts, **spec)
 
 
-GARMENTS = {"tee": tee, "jeans": jeans}
+def chinos(body, parts, ts, fit="regular"):
+    spec = {
+        "slim": dict(ease=0.007, taper=0.3, knee_ease=0.006),
+        "regular": dict(ease=0.012, taper=0.18, knee_ease=0.018),
+    }[fit]
+    return pants(body, parts, ts, hem_above_ankle=0.025, fabric="twill", details="chinos", **spec)
+
+
+def cargo(body, parts, ts, fit="relaxed"):
+    spec = {
+        "regular": dict(ease=0.015, taper=0.2, knee_ease=0.022),
+        "relaxed": dict(ease=0.026, taper=0.22, knee_ease=0.035),
+    }[fit]
+    return pants(body, parts, ts, fabric="twill", details="cargo", **spec)
+
+
+GARMENTS = {"tee": tee, "tank": tank, "camp": camp_shirt, "overshirt": overshirt, "hoodie": hoodie,
+            "bomber": bomber, "jeans": jeans, "chinos": chinos, "cargo": cargo}
 # Script name -> app catalogue id.
-GARMENT_IDS = {"tee": "crew-neck-tshirt", "jeans": "straight-jeans"}
+GARMENT_IDS = {"tee": "crew-neck-tshirt", "tank": "tank-top", "camp": "camp-collar-shirt",
+               "overshirt": "overshirt", "hoodie": "zip-up-hoodie", "bomber": "bomber-jacket",
+               "jeans": "straight-jeans", "chinos": "chinos", "cargo": "cargo-pants"}
 
 
 # ---------------------------------------------------------------------------
@@ -810,6 +1231,7 @@ def read_glb_body(path):
 
 
 ARM_PARTS = {P["upperarm"], P["lowerarm"], P["hand"]}
+ARM_BINDING = {"tee": "upper", "camp": "upper", "overshirt": "full", "hoodie": "full", "bomber": "full"}
 ARM_TRIS = set()
 
 
@@ -828,7 +1250,7 @@ def bind(obj, tree, verts, tris, torso_tree=None, torso_tris=None):
         t = tris[f]
         if torso_tree is not None and t in ARM_TRIS:
             hit = torso_tree.find_nearest(v.co)
-            if hit[0] is not None and hit[3] < d + 0.025:
+            if hit[0] is not None and hit[3] < d + 0.03:
                 loc, _n, f2, d = hit
                 t = torso_tris[f2]
         worst = max(worst, d)
@@ -844,15 +1266,22 @@ def bind_and_export(obj, garment_id, fit, out_dir, uvs=False):
     verts, tris, part = read_glb_body(HUMAN_GLB)
     tree = BVHTree.FromPolygons(verts, tris)
     ARM_TRIS.clear()
-    # Forearms and hands hang beside the hips: no garment here binds to them at all.
-    lower = {P["lowerarm"], P["hand"]}
-    tris = [t for t in tris if sum(part[i] in lower for i in t) < 2]
+    # Bind only to the body parts the garment covers: hands never; forearms only for long sleeves;
+    # upper arms only for garments with sleeves. Otherwise fabric next to a muscular or hanging arm
+    # would be dragged around by it.
+    arms = ARM_BINDING.get(GARMENT, "none")
+    banned = {P["hand"]}
+    if arms != "full":
+        banned.add(P["lowerarm"])
+    if arms == "none":
+        banned.add(P["upperarm"])
+    tris = [t for t in tris if sum(part[i] in banned for i in t) < 2]
     tree = BVHTree.FromPolygons(verts, tris)
     ARM_TRIS.update(t for t in tris if sum(part[i] in ARM_PARTS for i in t) >= 2)
     torso_tris = [t for t in tris if t not in ARM_TRIS]
     torso_tree = BVHTree.FromPolygons(verts, torso_tris)
     parts = [("fabric", obj)]
-    if TRIMS.get("obj"):
+    if trims_object():
         parts.append(("trim", TRIMS["obj"]))
     for o in list(bpy.data.objects):
         o.select_set(False)
@@ -903,7 +1332,7 @@ def render(path, garment, body):
             p.use_smooth = True
     for p in body.data.polygons:
         p.use_smooth = True
-    tr = TRIMS.get("obj")
+    tr = trims_object()
     if tr:
         m = bpy.data.materials.new("trim")
         m.use_nodes = True
@@ -1023,7 +1452,7 @@ def split_sock(shoe_obj, name):
         bm.free()
         return
     # Move the sock into a trim object.
-    t = Trims()
+    t = trims()
     vmap = {}
     for f in bm.faces:
         if all(v.index in socks for v in f.verts):
@@ -1037,7 +1466,6 @@ def split_sock(shoe_obj, name):
     bmesh.ops.delete(bm, geom=[bm.verts[i] for i in socks], context="VERTS")
     bm.to_mesh(shoe_obj.data)
     bm.free()
-    TRIMS["obj"] = t.to_object()
 
 
 TEXTURE = {}
@@ -1069,7 +1497,9 @@ def main():
             write_texture(OUT_DIR, SHOES[GARMENT][0], FIT)
         return
     body, parts, ts = static_body()
-    g = GARMENTS[GARMENT](body, parts, ts)
+    g = GARMENTS[GARMENT](body, parts, ts, fit=FIT)
+    zs = [v.co.z for v in g.data.vertices]
+    print("garment z range", round(min(zs), 3), round(max(zs), 3), len(zs), "verts")
     if RENDER:
         render(RENDER, g, body)
     if OUT_DIR:
