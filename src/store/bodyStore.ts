@@ -20,6 +20,8 @@ export const useBodyStore = create<BodyState>()(
     {
       name: 'lookbook.body',
       version: 2,
+      // v1 had no `shape`; sanitizeBody (in merge) fills it from the saved build and height.
+      migrate: (persisted) => persisted as { body: BodyConfig },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ body: s.body }),
       merge: (persisted, current) => ({
