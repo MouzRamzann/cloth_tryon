@@ -395,4 +395,5 @@ def main():
     print("wrote", OUT, os.path.getsize(OUT), "bytes;", len(keys), "morph targets")
 
 
-main()
+if __name__ == "__main__":
+    main()

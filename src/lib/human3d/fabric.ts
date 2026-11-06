@@ -85,6 +85,10 @@ function tileTexture(fill: Fill): THREE.DataTexture {
 
 export type FabricMaterial = THREE.MeshStandardMaterial & {
   setFill(fill: Fill): void;
+  /** Surface detail texture: its brightness x gain scales the fill colour. */
+  setDetail(texture: THREE.Texture, gain: number): void;
+  /** Hide everything above this height (the part of trousers a top covers); null shows all. */
+  setCutAbove(y: number | null): void;
   setSole(height: number, hex: string | null): void;
 };
 
@@ -93,6 +97,8 @@ const MODE = { solid: 0, tile: 1, accent: 2, split: 3 } as const;
 export function createFabricMaterial(opts: {
   roughness?: number;
   hasAccent: boolean;
+  /** Trim mesh: per-vertex trimColor (rgb, a = 1 own colour, 0 = fabric). */
+  trim?: boolean;
 }): FabricMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color: '#888888',
@@ -110,30 +116,43 @@ export function createFabricMaterial(opts: {
     uAccent: { value: new THREE.Color('#ffffff') },
     uSoleY: { value: -1 },
     uSoleColor: { value: new THREE.Color('#ffffff') },
+    uDetailGain: { value: 1 },
+    uCutAbove: { value: 1e6 },
   };
+  if (opts.trim) mat.defines = { ...mat.defines, USE_TRIM: '' };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float accent;\nattribute float cover;\nvarying float vAccent;\nvarying float vCover;\nvarying vec3 vObj;\nvarying vec3 vObjN;',
+        '#include <common>\nattribute float accent;\nattribute float cover;\nvarying float vAccent;\nvarying float vCover;\n#ifdef USE_TRIM\nattribute vec4 trimColor;\nvarying vec4 vTrim;\n#endif\nvarying vec3 vObj;\nvarying vec3 vObjN;',
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvAccent = accent;\nvCover = cover;\nvObj = transformed;\nvObjN = objectNormal;',
+        '#include <begin_vertex>\nvAccent = accent;\nvCover = cover;\n#ifdef USE_TRIM\nvTrim = trimColor;\n#endif\nvObj = transformed;\nvObjN = objectNormal;',
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 uniform sampler2D uTile; uniform float uTileScale; uniform int uMode;
-uniform vec3 uAccent; uniform float uSoleY; uniform vec3 uSoleColor;
-varying float vAccent; varying float vCover; varying vec3 vObj; varying vec3 vObjN;`,
+uniform vec3 uAccent; uniform float uSoleY; uniform vec3 uSoleColor; uniform float uDetailGain; uniform float uCutAbove;
+varying float vAccent; varying float vCover; varying vec3 vObj; varying vec3 vObjN;
+#ifdef USE_TRIM
+varying vec4 vTrim;
+#endif`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `float detail = 1.0;
+#ifdef USE_MAP
+detail = clamp(dot(texture2D(map, vMapUv).rgb, vec3(0.299, 0.587, 0.114)) * uDetailGain, 0.25, 1.35);
+#endif`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-if (vCover < 0.0) discard;
+if (vCover < 0.0 || vObj.y > uCutAbove) discard;
 if (uMode == 1) {
   // Front/back projection blended with a side projection by how sideways the surface faces.
   float side = smoothstep(0.35, 0.75, abs(normalize(vObjN).x));
@@ -146,10 +165,14 @@ if (uMode == 1) {
 } else if (uMode == 3) {
   diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, step(0.0, vObj.x));
 }
-if (vObj.y < uSoleY) diffuseColor.rgb = uSoleColor;`,
+if (vObj.y < uSoleY) diffuseColor.rgb = uSoleColor;
+diffuseColor.rgb *= detail;
+#ifdef USE_TRIM
+if (vTrim.a > 0.5) diffuseColor.rgb = vTrim.rgb;
+#endif`,
       );
   };
-  mat.customProgramCacheKey = () => 'lookbook-fabric-v2';
+  mat.customProgramCacheKey = () => (opts.trim ? 'lookbook-fabric-v2-trim' : 'lookbook-fabric-v2');
   mat.setFill = (fill) => {
     if (fill.type === 'solid') {
       mat.color.set(fill.color![1]);
@@ -166,6 +189,14 @@ if (vObj.y < uSoleY) diffuseColor.rgb = uSoleColor;`,
     mat.color.set('#ffffff');
     u.uTile.value = tileTexture(fill);
     u.uMode.value = MODE.tile;
+  };
+  mat.setDetail = (texture, gain) => {
+    mat.map = texture;
+    u.uDetailGain.value = gain;
+    mat.needsUpdate = true;
+  };
+  mat.setCutAbove = (y) => {
+    u.uCutAbove.value = y ?? 1e6;
   };
   mat.setSole = (height, hex) => {
     u.uSoleY.value = hex ? height : -1;

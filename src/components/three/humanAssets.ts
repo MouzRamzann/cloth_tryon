@@ -31,7 +31,10 @@ const TEXTURES: Record<string, number> = {
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-async function gpuTexture(gl: ExpoWebGLRenderingContext, module: number): Promise<THREE.Texture> {
+export async function gpuTexture(
+  gl: ExpoWebGLRenderingContext,
+  module: number,
+): Promise<THREE.Texture> {
   const asset = await Asset.fromModule(module).downloadAsync();
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);

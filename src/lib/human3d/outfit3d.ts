@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { getGarment } from '../catalog';
 import type { ItemState, Outfit } from '../outfit';
 import { SLOTS, type Slot } from '../outfitSpec';
+import { authoredShell, findAuthored, type AuthoredGarment } from './authored';
 import { createFabricMaterial, type FabricMaterial } from './fabric';
 import {
   buildShell,
@@ -26,7 +27,10 @@ type Item = {
   key: string;
   group: THREE.Group;
   shell: Shell | null;
+  /** Further shells of the same garment (trims). */
+  extraShells: Shell[];
   material: FabricMaterial;
+  fabricLinked: FabricMaterial[];
   /** Repositions non-shell pieces from the current body. */
   place?: () => void;
   dispose(): void;
@@ -57,7 +61,14 @@ const withAccent = (g: THREE.BufferGeometry, accent: boolean) => {
   return g;
 };
 
-export function createOutfit3D(human: Human): Outfit3D {
+/**
+ * `authored`: draped garment meshes by `garmentId|fit` (see authored.ts). Garments without one
+ * fall back to a body shell.
+ */
+export function createOutfit3D(
+  human: Human,
+  authored: ReadonlyMap<string, AuthoredGarment> = new Map(),
+): Outfit3D {
   const body = human.body;
   if (!body?.parent) throw new Error('Human has no body mesh');
   const parent = body.parent;
@@ -90,8 +101,13 @@ export function createOutfit3D(human: Human): Outfit3D {
     const g = getGarment(item.garmentId);
     const group = new THREE.Group();
     group.name = `garment:${slot}`;
-    const rule = shellRule(g.id, item.fit);
-    const shell = rule ? buildShell(verts, index, rule) : null;
+    const draped = findAuthored(authored, g.id, item.fit);
+    const rule = draped ? null : shellRule(g.id, item.fit);
+    const shell = draped
+      ? authoredShell(draped.fabric, human.basis)
+      : rule
+        ? buildShell(verts, index, rule)
+        : null;
     const hasAccent =
       !!shell &&
       Array.from(shell.geometry.getAttribute('accent').array as Float32Array).some((a) => a > 0);
@@ -101,8 +117,13 @@ export function createOutfit3D(human: Human): Outfit3D {
     });
     if (g.id === 'chain-necklace') material.metalness = 0.85;
     const sole = SOLE[g.id];
-    if (sole) material.setSole(sole.height * (item.fit === 'chunky' ? CHUNKY_SOLE : 1), sole.color);
+    if (draped?.detail) material.setDetail(draped.detail.texture, draped.detail.gain);
+    // Textured shoes carry their own soles.
+    if (sole && !draped?.detail)
+      material.setSole(sole.height * (item.fit === 'chunky' ? CHUNKY_SOLE : 1), sole.color);
     const disposables: (THREE.BufferGeometry | THREE.Material)[] = [material];
+    /** Materials that follow the garment's fill (trims: belt loops and edges in the fabric). */
+    const fabricLinked: FabricMaterial[] = [];
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material = material) => {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = true;
@@ -115,6 +136,15 @@ export function createOutfit3D(human: Human): Outfit3D {
       return m;
     };
     if (shell) add(shell.geometry);
+    const extraShells: Shell[] = [];
+    if (draped?.trim) {
+      const trimShell = authoredShell(draped.trim, human.basis);
+      const trimMat = createFabricMaterial({ roughness: 0.7, hasAccent: false, trim: true });
+      disposables.push(trimMat);
+      add(trimShell.geometry, trimMat);
+      extraShells.push(trimShell);
+      fabricLinked.push(trimMat);
+    }
 
     let place: (() => void) | undefined;
     if (g.id === 'sunglasses') {
@@ -212,7 +242,9 @@ export function createOutfit3D(human: Human): Outfit3D {
       key: `${g.id}|${item.fit ?? ''}`,
       group,
       shell,
+      extraShells,
       material,
+      fabricLinked,
       place,
       dispose() {
         parent.remove(group);
@@ -222,6 +254,23 @@ export function createOutfit3D(human: Human): Outfit3D {
     };
     parent.add(group);
     return out;
+  }
+
+  /** An untucked top hides the trousers under it: cut bottoms just below the top's lowest hem. */
+  function applyCover() {
+    const top = items.get('top');
+    const bottom = items.get('bottom');
+    if (!bottom) return;
+    let cut: number | null = null;
+    const topGeo = top?.shell?.geometry;
+    if (topGeo) {
+      const pos = topGeo.getAttribute('position').array as Float32Array;
+      let minY = Infinity;
+      for (let i = 1; i < pos.length; i += 3) minY = Math.min(minY, pos[i]!);
+      if (Number.isFinite(minY)) cut = minY + 0.012;
+    }
+    bottom.material.setCutAbove(cut);
+    for (const m of bottom.fabricLinked) m.setCutAbove(cut);
   }
 
   return {
@@ -248,18 +297,22 @@ export function createOutfit3D(human: Human): Outfit3D {
           changed = true;
         }
         it.material.setFill(item.fill);
+        for (const m of it.fabricLinked) m.setFill(item.fill);
       }
       const v = human.bodyVersion();
+      const refit = v !== fitted;
       if (v !== fitted) {
         fitted = v;
         const p = bodyPos();
         const n = bodyNor();
         for (const it of items.values()) {
           it.shell?.update(p, n);
+          for (const x of it.extraShells) x.update(p, n);
           it.place?.();
         }
         changed = true;
       }
+      if (refit || changed) applyCover();
       return changed;
     },
     pickables() {
