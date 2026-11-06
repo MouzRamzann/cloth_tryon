@@ -136,12 +136,12 @@ const LOOKS = {
 Object.assign(OUTFITS, LOOKS);
 const SHOTS = [
   {
-    p: 'man',
-    shape: S('average'),
+    p: 'woman',
+    shape: S('curvy'),
     hair: 'crop',
     skin: 'light-brown',
     hairColor: 'dark-brown',
-    view: 'three',
+    view: 'front',
     outfit: 'a',
     note: 'tee, straight jeans, sneakers',
   },

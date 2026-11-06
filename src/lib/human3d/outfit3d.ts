@@ -89,6 +89,68 @@ export function createOutfit3D(
   const verts: VertexInfo[] = vertexInfo(body.geometry, human.basis);
   const index = body.geometry.getIndex()!.array;
   const items = new Map<Slot, Item>();
+  /** Draped garments that follow the smoothed body (see `smoothedBody`). */
+  const draped = new WeakSet<Shell>();
+
+  // Body vertex neighbours, for smoothing how the body changed shape.
+  const nVerts = verts.length;
+  const neighbours: number[][] = Array.from({ length: nVerts }, () => []);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i]!;
+    const b = index[i + 1]!;
+    const c = index[i + 2]!;
+    neighbours[a]!.push(b, c);
+    neighbours[b]!.push(a, c);
+    neighbours[c]!.push(a, b);
+  }
+  /**
+   * The body as draped garments should see it: the basis plus a smoothed version of how the body
+   * changed. Cloth bridges small features (nipples, navel, muscle striations) instead of
+   * shrink-wrapping them, so garments follow the overall shape change only.
+   */
+  function smoothedBody(pos: Float32Array, nor: Float32Array): Float32Array {
+    const basis = human.basis;
+    let d = new Float32Array(nVerts * 3);
+    for (let i = 0; i < d.length; i++) d[i] = pos[i]! - basis[i]!;
+    let next = new Float32Array(d.length);
+    for (let it = 0; it < 10; it++) {
+      for (let v = 0; v < nVerts; v++) {
+        const nb = neighbours[v]!;
+        let x = 0;
+        let y = 0;
+        let z = 0;
+        for (const o of nb) {
+          x += d[o * 3]!;
+          y += d[o * 3 + 1]!;
+          z += d[o * 3 + 2]!;
+        }
+        const k = nb.length ? 1 / nb.length : 0;
+        next[v * 3] = d[v * 3]! * 0.5 + x * k * 0.5;
+        next[v * 3 + 1] = d[v * 3 + 1]! * 0.5 + y * k * 0.5;
+        next[v * 3 + 2] = d[v * 3 + 2]! * 0.5 + z * k * 0.5;
+      }
+      [d, next] = [next, d];
+    }
+    // Never further in than the skin: where the body moved out more than the smoothed field (the
+    // under-bust, a flexed muscle), take the body's own outward movement.
+    for (let v = 0; v < nVerts; v++) {
+      const o = v * 3;
+      const nx = nor[o]!;
+      const ny = nor[o + 1]!;
+      const nz = nor[o + 2]!;
+      const out =
+        (pos[o]! - basis[o]! - d[o]!) * nx +
+        (pos[o + 1]! - basis[o + 1]! - d[o + 1]!) * ny +
+        (pos[o + 2]! - basis[o + 2]! - d[o + 2]!) * nz;
+      if (out > 0) {
+        d[o] = d[o]! + nx * out;
+        d[o + 1] = d[o + 1]! + ny * out;
+        d[o + 2] = d[o + 2]! + nz * out;
+      }
+    }
+    for (let i = 0; i < d.length; i++) d[i] = basis[i]! + d[i]!;
+    return d;
+  }
   const source: GarmentSource = typeof authored === 'function' ? authored : mapSource(authored);
   let fitted = -1;
 
@@ -112,16 +174,36 @@ export function createOutfit3D(
     return { c: c.divideScalar(Math.max(1, n)), minZ };
   };
 
+  /** Chest line (torso t 0.72, where a top hangs from) and torso depth centre, per body shape. */
+  const chestRing = verts.flatMap((v, i) =>
+    v.part === PART.torso && Math.abs(v.t - 0.72) < 0.03 ? [i] : [],
+  );
+  const hangOptions = {
+    isTorso: (b: number) => verts[b]?.part === PART.torso,
+    frame: (p: ArrayLike<number>) => {
+      let y = 0;
+      let z = 0;
+      for (const i of chestRing) {
+        y += p[i * 3 + 1]!;
+        z += p[i * 3 + 2]!;
+      }
+      const k = 1 / Math.max(1, chestRing.length);
+      return { fromY: y * k, cz: z * k };
+    },
+  };
+
   function build(slot: Slot, item: ItemState): Item | null {
     const g = getGarment(item.garmentId);
     const found = source(g.id, item.fit);
     if (found === 'pending') return null;
     const group = new THREE.Group();
     group.name = `garment:${slot}`;
-    const draped = found ?? undefined;
-    const rule = draped ? null : shellRule(g.id, item.fit);
-    const shell = draped
-      ? authoredShell(draped.fabric, human.basis)
+    const garment = found ?? undefined;
+    const rule = garment ? null : shellRule(g.id, item.fit);
+    const shell = garment
+      ? authoredShell(garment.fabric, human.basis, {
+          hang: slot === 'top' || slot === 'outer' ? hangOptions : undefined,
+        })
       : rule
         ? buildShell(verts, index, rule)
         : null;
@@ -135,9 +217,9 @@ export function createOutfit3D(
     });
     if (g.id === 'chain-necklace') material.metalness = 0.85;
     const sole = SOLE[g.id];
-    if (draped?.detail) material.setDetail(draped.detail.texture, draped.detail.gain);
+    if (garment?.detail) material.setDetail(garment.detail.texture, garment.detail.gain);
     // Textured shoes carry their own soles.
-    if (sole && !draped?.detail)
+    if (sole && !garment?.detail)
       material.setSole(sole.height * (item.fit === 'chunky' ? CHUNKY_SOLE : 1), sole.color);
     const disposables: (THREE.BufferGeometry | THREE.Material)[] = [material];
     /** Materials that follow the garment's fill (trims: belt loops and edges in the fabric). */
@@ -154,13 +236,15 @@ export function createOutfit3D(
       return m;
     };
     if (shell) add(shell.geometry);
+    if (shell && garment) draped.add(shell);
     const extraShells: Shell[] = [];
-    if (draped?.trim) {
-      const trimShell = authoredShell(draped.trim, human.basis);
+    if (garment?.trim) {
+      const trimShell = authoredShell(garment.trim, human.basis);
       const trimMat = createFabricMaterial({ roughness: 0.7, hasAccent: false, trim: true });
       disposables.push(trimMat);
       add(trimShell.geometry, trimMat);
       extraShells.push(trimShell);
+      draped.add(trimShell);
       fabricLinked.push(trimMat);
     }
 
@@ -338,9 +422,13 @@ export function createOutfit3D(
         fitted = v;
         const p = bodyPos();
         const n = bodyNor();
+        const smooth = [...items.values()].some((it) => it.shell && draped.has(it.shell))
+          ? smoothedBody(p, n)
+          : p;
         for (const it of items.values()) {
-          it.shell?.update(p, n);
-          for (const x of it.extraShells) x.update(p, n);
+          for (const sh of [it.shell, ...it.extraShells]) {
+            if (sh) sh.update(draped.has(sh) ? smooth : p, n);
+          }
           it.place?.();
         }
         changed = true;
