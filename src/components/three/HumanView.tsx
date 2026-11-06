@@ -30,7 +30,7 @@ export function HumanView({ body, width, height, testID }: Props) {
   const stage = useRef<Stage | null>(null);
   const human = useRef<Human | null>(null);
   const gl = useRef<ExpoWebGLRenderingContext | null>(null);
-  const anim = useRef({ prev: body, next: body, t0: 0 });
+  const anim = useRef({ prev: body, next: body, t0: 0, dur: MORPH_S });
   const cam = useRef({ ...CAMERA });
   const spin = useRef({ v: 0, startAz: 0, dragging: false });
   const drag = useRef({ x0: 0, lastX: 0, lastT: 0, v: 0 });
@@ -42,9 +42,15 @@ export function HumanView({ body, width, height, testID }: Props) {
   useEffect(() => {
     const a = anim.current;
     if (a.next === body) return;
+    // Sliders apply almost at once; switching presentation, build or hair morphs smoothly.
+    const big =
+      a.next.presentation !== body.presentation ||
+      a.next.build !== body.build ||
+      a.next.hairStyle !== body.hairStyle;
     a.prev = a.next;
     a.next = body;
     a.t0 = now();
+    a.dur = big ? MORPH_S : 0.12;
     dirty.current = true;
   }, [body]);
 
@@ -54,7 +60,7 @@ export function HumanView({ body, width, height, testID }: Props) {
     const ctx = gl.current;
     if (st && h && ctx) {
       const a = anim.current;
-      const k = Math.min(1, (now() - a.t0) / MORPH_S);
+      const k = Math.min(1, (now() - a.t0) / a.dur);
       const sp = spin.current;
       if (!sp.dragging && Math.abs(sp.v) > 0.0005) {
         cam.current.az += sp.v;

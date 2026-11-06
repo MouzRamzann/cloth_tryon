@@ -1,12 +1,20 @@
 """
-Export the app's realistic human bodies from MakeHuman (MPFB in Blender) as ONE GLB with morph targets.
+Export the app's realistic, fully adjustable human from MakeHuman (MPFB in Blender) as ONE GLB.
 
-  blender --background --python tools/makehuman/export_bodies.py -- <out.glb> <system_assets.zip>
+  blender --background --python tools/makehuman/export_bodies.py -- <out.glb> [<system_assets.zip>]
 
-Every MakeHuman body shares one topology, so each presentation x build becomes a morph target
-(shape key) on the same mesh. The app blends between them: accurate shapes, smooth transitions,
-one small file. Eyes, eyebrows, eyelashes and the four hairstyles are fitted to every body by
-MPFB and get the same morph targets, so they follow the head exactly.
+The basis is the "person" body (MakeHuman macros at their averages), rigged and posed with the
+arms relaxed. Morph targets (absolute shapes; glTF stores them as deltas from the basis):
+
+  p:woman, p:man                presentation bases
+  <p>:fat+/-, <p>:muscle+/-     MakeHuman's weight/muscle macros at 1 / 0, per presentation
+                                (stored as person + (variant - base), so they add on top of p:*)
+  <p>:bust+/-                   cup size, woman and person only
+  <axis>+/-                     anatomical targets (arms, chest, abs, thighs ...), on the person body
+
+Eyes, eyebrows, eyelashes and ten hairstyles are fitted by MPFB to the bases and fat variants and get
+those morph targets too, so they follow the head. The body also carries a vertex-colour mask
+(1 = torso/legs, 0 = arms/hands) for the base layer, and textures are written as 512 px PNGs.
 
 Licences: MakeHuman base mesh, targets and system assets are CC0. MPFB (GPL) is only the tool.
 """
@@ -23,26 +31,50 @@ OUT = os.path.abspath(argv[0] if argv else "assets/models/human.glb")
 PACK = os.path.abspath(argv[1]) if len(argv) > 1 else None
 
 bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
-from bl_ext.user_default.mpfb.services import AssetService, HumanService, LocationService, ObjectService  # noqa: E402
+from bl_ext.user_default.mpfb.services import AssetService, HumanService, LocationService, TargetService  # noqa: E402
 
-# --------------------------------------------------------------------------- body options
-# MakeHuman macros are 0..1. gender: 0 = female, 1 = male. weight/muscle 0.5 = average.
 PRESENTATIONS = {"woman": 0.0, "man": 1.0, "person": 0.5}
-BUILDS = {
-    "slim": {"weight": 0.28, "muscle": 0.42, "proportions": 0.55},
-    "average": {"weight": 0.5, "muscle": 0.5, "proportions": 0.5},
-    "curvy": {"weight": 0.72, "muscle": 0.42, "proportions": 0.5, "cupsize": 0.68},
-    "broad": {"weight": 0.62, "muscle": 0.82, "proportions": 0.5},
+BASIS = "person"
+MACRO_AXES = {"fat": "weight", "muscle": "muscle", "bust": "cupsize"}
+BUST_FOR = ("woman", "person")
+
+# Anatomical controls: each is applied as the listed MakeHuman targets ("-incr" / "-decr").
+LOCAL_AXES = {
+    "shoulders": ["measure-shoulder-dist"],
+    "chest": ["torso-muscle-pectoral"],
+    "back": ["torso-vshape"],
+    "arms": ["l-upperarm-muscle", "r-upperarm-muscle", "l-lowerarm-muscle", "r-lowerarm-muscle",
+             "l-upperarm-shoulder-muscle", "r-upperarm-shoulder-muscle"],
+    "armSize": ["l-upperarm-fat", "r-upperarm-fat", "l-lowerarm-fat", "r-lowerarm-fat"],
+    "waist": ["measure-waist-circ"],
+    "belly": ["stomach-pregnant"],
+    "abs": ["stomach-tone"],
+    "hips": ["measure-hips-circ"],
+    "glutes": ["buttocks-volume"],
+    "thighs": ["l-upperleg-muscle", "r-upperleg-muscle"],
+    "thighSize": ["l-upperleg-fat", "r-upperleg-fat"],
+    "calves": ["l-lowerleg-muscle", "r-lowerleg-muscle"],
+    "neck": ["measure-neck-circ"],
 }
-BASE_COMBO = ("person", "average")
 
 PARTS = {
     "eyes": ("eyes", "high-poly"),
     "eyebrows": ("eyebrows", "eyebrow001"),
     "eyelashes": ("eyelashes", "eyelashes01"),
 }
-# App hairstyle id -> MakeHuman system-asset hair.
-HAIR = {"crop": "short02", "wavy": "bob02", "long": "long01", "curly": "afro01"}
+# App hairstyle id -> MakeHuman system-asset hair (all CC0).
+HAIR = {
+    "messy": "short01",
+    "crop": "short02",
+    "fringe": "short03",
+    "slicked": "short04",
+    "sidebob": "bob01",
+    "wavy": "bob02",
+    "long": "long01",
+    "ponytail": "ponytail01",
+    "braid": "braid01",
+    "curly": "afro01",
+}
 
 
 def ensure_assets():
@@ -55,7 +87,6 @@ def ensure_assets():
     with zipfile.ZipFile(PACK) as z:
         z.extractall(target)
     AssetService.update_all_asset_lists()
-    print("installed system assets into", target)
 
 
 def find_mhclo(subdir, name):
@@ -65,29 +96,16 @@ def find_mhclo(subdir, name):
     raise SystemExit(f"asset not found: {subdir}/{name}")
 
 
-def macro(presentation, build):
+def macro(presentation, overrides=None):
     m = {"gender": PRESENTATIONS[presentation], "age": 0.5, "muscle": 0.5, "weight": 0.5,
          "proportions": 0.5, "height": 0.5, "cupsize": 0.5, "firmness": 0.5,
          "race": {"asian": 1 / 3, "caucasian": 1 / 3, "african": 1 / 3}}
-    m.update(BUILDS[build])
-    if presentation == "man":
-        m["cupsize"] = 0.5  # bust size is a female macro; keep men neutral
+    m.update(overrides or {})
     return m
 
 
-def evaluated_coords(obj):
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    ev = obj.evaluated_get(depsgraph)
-    mesh = ev.to_mesh()
-    coords = [tuple(v.co) for v in mesh.vertices]
-    ev.to_mesh_clear()
-    return coords
-
-
-# Relaxed standing pose: upper arms rotate from MakeHuman's A-pose to hang down, slightly out
-# from the body, and a little forward. Computed from each arm's rest direction, so every build
-# ends up in the same pose.
-ARM_DOWN = {"L": (0.13, 0.05, -1.0), "R": (-0.13, 0.05, -1.0)}  # armature space (z up, -y front)
+# Relaxed standing pose (armature space: z up, -y front).
+ARM_DOWN = {"L": (0.13, 0.05, -1.0), "R": (-0.13, 0.05, -1.0)}
 FOREARM_BEND_DEG = 8
 
 
@@ -100,11 +118,10 @@ def pose_arms(rig):
         cur = (pb.tail - pb.head).normalized()
         tgt = Vector(target).normalized()
         axis = cur.cross(tgt)
-        if axis.length < 1e-6:
-            continue
-        rot = Matrix.Rotation(cur.angle(tgt), 4, axis.normalized())
-        pb.matrix = Matrix.Translation(head) @ rot @ Matrix.Translation(-head) @ pb.matrix
-        bpy.context.view_layer.update()
+        if axis.length > 1e-6:
+            rot = Matrix.Rotation(cur.angle(tgt), 4, axis.normalized())
+            pb.matrix = Matrix.Translation(head) @ rot @ Matrix.Translation(-head) @ pb.matrix
+            bpy.context.view_layer.update()
         fore = rig.pose.bones[f"lowerarm01.{side}"]
         fh = fore.head.copy()
         bend = Matrix.Rotation(-math.radians(FOREARM_BEND_DEG), 4, Vector((1, 0, 0)))
@@ -112,37 +129,55 @@ def pose_arms(rig):
         bpy.context.view_layer.update()
 
 
-def build_combo(presentation, build):
-    """Creates one fitted, rigged and posed human; returns ({part: object}, rig)."""
-    basemesh = HumanService.create_human(macro_detail_dict=macro(presentation, build))
-    rig = HumanService.add_builtin_rig(basemesh, "default")
-    objs = {"body": basemesh}
-    for part, (subdir, name) in PARTS.items():
-        objs[part] = HumanService.add_mhclo_asset(
-            find_mhclo(subdir, name), basemesh, asset_type=part.capitalize(), subdiv_levels=0,
-            set_up_rigging=True)
-    for style, name in HAIR.items():
-        objs[f"hair_{style}"] = HumanService.add_mhclo_asset(
-            find_mhclo("hair", name), basemesh, asset_type="Hair", subdiv_levels=0, set_up_rigging=True)
+def clear_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+def make_human(presentation, macro_over=None, targets=None, with_parts=True):
+    """A fitted, rigged, posed human. `targets` = {target name: weight}. Returns {part: object}."""
+    clear_scene()
+    body = HumanService.create_human(macro_detail_dict=macro(presentation, macro_over))
+    for name, w in (targets or {}).items():
+        path = TargetService.target_full_path(name)
+        if not path:
+            raise SystemExit(f"target not found: {name}")
+        TargetService.load_target(body, path, weight=w)
+    rig = HumanService.add_builtin_rig(body, "default")
+    objs = {"body": body}
+    if with_parts:
+        for part, (subdir, name) in PARTS.items():
+            objs[part] = HumanService.add_mhclo_asset(
+                find_mhclo(subdir, name), body, asset_type=part.capitalize(), subdiv_levels=0, set_up_rigging=True)
+        for style, name in HAIR.items():
+            objs[f"hair_{style}"] = HumanService.add_mhclo_asset(
+                find_mhclo("hair", name), body, asset_type="Hair", subdiv_levels=0, set_up_rigging=True)
     pose_arms(rig)
-    return objs, rig
+    return objs
 
 
-# Base layer mask (worn on the body builder screen). The hem lines are drawn by the app's shader
-# from height, so they stay crisp; this mask only marks where fabric may go: 1 on the torso and
-# legs, 0 on arms and hands (by rig weight), so hands resting at hip height stay bare.
+def coords_of(obj):
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(dg)
+    mesh = ev.to_mesh()
+    out = [tuple(v.co) for v in mesh.vertices]
+    ev.to_mesh_clear()
+    return out
+
+
+def snapshot(objs):
+    return {k: coords_of(o) for k, o in objs.items()}
+
+
 ARM_KEYS = ("arm", "hand", "wrist", "finger", "thumb", "index", "middle", "ring", "pinky", "metacarpal", "clavicle", "shoulder")
 
 
-def base_layer_mask(obj):
+def torso_mask(obj):
     dg = bpy.context.evaluated_depsgraph_get()
     ev = obj.evaluated_get(dg)
     mesh = ev.to_mesh(preserve_all_data_layers=True, depsgraph=dg)
     arm_groups = {g.index for g in obj.vertex_groups if any(k in g.name.lower() for k in ARM_KEYS)}
-    out = []
-    for v in mesh.vertices:
-        arm = sum(g.weight for g in v.groups if g.group in arm_groups)
-        out.append(max(0.0, 1.0 - arm * 2.0))
+    out = [max(0.0, 1.0 - 2.0 * sum(g.weight for g in v.groups if g.group in arm_groups)) for v in mesh.vertices]
     ev.to_mesh_clear()
     return out
 
@@ -152,61 +187,83 @@ def stature(coords):
     return max(zs) - min(zs)
 
 
-def clear_scene():
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o, do_unlink=True)
-
-
 def main():
     ensure_assets()
-    combos = [(p, b) for p in PRESENTATIONS for b in BUILDS]
-    coords = {}
-    for p, b in combos:
-        clear_scene()
-        objs, _rig = build_combo(p, b)
-        coords[(p, b)] = {k: evaluated_coords(o) for k, o in objs.items()}
-        print(f"fitted {p}/{b}: " + ", ".join(f"{k}={len(v)}" for k, v in coords[(p, b)].items()))
+    keys = {}  # key name -> {part: absolute coords}; only parts listed get the key
+    statures = {}
 
-    # Base objects (person/average), baked: modifiers applied, then one shape key per combo.
-    clear_scene()
-    objs, _rig = build_combo(*BASE_COMBO)
-    mask = base_layer_mask(objs["body"])
-    depsgraph = bpy.context.evaluated_depsgraph_get()
+    bases = {}
+    for p in PRESENTATIONS:
+        bases[p] = snapshot(make_human(p))
+        statures[p] = round(stature(bases[p]["body"]), 4)
+        print("base", p, statures[p])
+    person = bases[BASIS]
+
+    def relative(p, variant):
+        # person + (variant - base(p)), per vertex
+        out = {}
+        for part, v in variant.items():
+            b, ref = bases[p][part], person[part]
+            out[part] = [(r[0] + a[0] - c[0], r[1] + a[1] - c[1], r[2] + a[2] - c[2]) for r, a, c in zip(ref, v, b)]
+        return out
+
+    for p in PRESENTATIONS:
+        if p != BASIS:
+            keys[f"p:{p}"] = bases[p]
+    for p in PRESENTATIONS:
+        for axis, macro_name in MACRO_AXES.items():
+            if axis == "bust" and p not in BUST_FOR:
+                continue
+            for sign, value in (("+", 1.0), ("-", 0.0)):
+                with_parts = axis == "fat"  # face fat moves eyes and hair; muscle and bust don't
+                snap = snapshot(make_human(p, {macro_name: value}, with_parts=with_parts))
+                keys[f"{p}:{axis}{sign}"] = relative(p, snap)
+                print("macro", p, axis, sign)
+    for axis, targets in LOCAL_AXES.items():
+        for sign, suffix in (("+", "incr"), ("-", "decr")):
+            snap = snapshot(make_human(BASIS, targets={f"{t}-{suffix}": 1.0 for t in targets}, with_parts=False))
+            keys[f"{axis}{sign}"] = {"body": snap["body"]}
+            print("local", axis, sign)
+
+    # Final scene: the person basis, baked, with shape keys.
+    objs = make_human(BASIS)
+    mask = torso_mask(objs["body"])
+    dg = bpy.context.evaluated_depsgraph_get()
     baked = []
     for part, obj in objs.items():
-        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
         new = bpy.data.objects.new(part, mesh)
         new.matrix_world = obj.matrix_world.copy()
         bpy.context.scene.collection.objects.link(new)
         new.vertex_groups.clear()
+        n = len(mesh.vertices)
+        new.shape_key_add(name="Basis", from_mix=False)
+        for key, per_part in keys.items():
+            co = per_part.get(part)
+            if co is None:
+                continue
+            if len(co) != n:
+                raise SystemExit(f"topology mismatch for {part} {key}: {len(co)} vs {n}")
+            sk = new.shape_key_add(name=key, from_mix=False)
+            sk.data.foreach_set("co", [c for xyz in co for c in xyz])
         if part == "body":
             col = mesh.color_attributes.new("base_layer", "FLOAT_COLOR", "POINT")
             for i, r in enumerate(mask):
                 col.data[i].color = (r, r, r, 1.0)
             mesh.color_attributes.active_color = col
-        n = len(mesh.vertices)
-        new.shape_key_add(name="Basis", from_mix=False)
-        for p, b in combos:
-            co = coords[(p, b)][part]
-            if len(co) != n:
-                raise SystemExit(f"topology mismatch for {part} {p}/{b}: {len(co)} vs {n}")
-            key = new.shape_key_add(name=f"{p}_{b}", from_mix=False)
-            for i, c in enumerate(co):
-                key.data[i].co = c
         baked.append(new)
-    for o in list(bpy.data.objects):
-        if o not in baked:
-            bpy.data.objects.remove(o, do_unlink=True)
 
-    # Textures go next to the model as plain PNGs (React Native can't decode images inside a GLB;
-    # expo-gl uploads PNG files directly). Phone-sized: 512 px.
     tex_dir = os.path.join(os.path.dirname(OUT), "textures")
     os.makedirs(tex_dir, exist_ok=True)
+    for f in os.listdir(tex_dir):
+        os.remove(os.path.join(tex_dir, f))
     textures = {}
     for o in baked:
-        if o.name == "body" or not o.active_material or not o.active_material.node_tree:
+        src = objs.get(o.name)
+        mat = src.active_material if src is not None else None
+        if o.name == "body" or not mat or not mat.node_tree:
             continue
-        imgs = [n.image for n in o.active_material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
+        imgs = [nd.image for nd in mat.node_tree.nodes if nd.type == "TEX_IMAGE" and nd.image]
         diffuse = next((i for i in imgs if "normal" not in i.name.lower() and "bump" not in i.name.lower()), None)
         if diffuse is None:
             continue
@@ -220,8 +277,10 @@ def main():
         img.file_format = "PNG"
         img.save()
         textures[o.name] = f"textures/{o.name}.png"
-        print("texture", o.name, "<-", diffuse.name, img.size[0], "x", img.size[1])
 
+    for o in list(bpy.data.objects):
+        if o not in baked:
+            bpy.data.objects.remove(o, do_unlink=True)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in baked:
@@ -229,14 +288,21 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=OUT, export_format="GLB", use_selection=True, export_apply=False,
         export_morph=True, export_morph_normal=False, export_skins=False, export_animations=False,
-        export_vertex_color="ACTIVE",
-        export_materials="NONE", export_yup=True)
-    meta = {"morphs": [f"{p}_{b}" for p, b in combos], "parts": [o.name for o in baked],
-            "stature": {f"{p}_{b}": round(stature(coords[(p, b)]["body"]), 4) for p, b in combos},
-            "textures": textures, "hair": HAIR, "builds": BUILDS, "presentations": PRESENTATIONS, "source": "MakeHuman (CC0) via MPFB"}
+        export_vertex_color="ACTIVE", export_materials="NONE", export_yup=True)
+    meta = {
+        "basis": BASIS,
+        "stature": statures,
+        "macroAxes": list(MACRO_AXES),
+        "bustFor": list(BUST_FOR),
+        "localAxes": list(LOCAL_AXES),
+        "hair": HAIR,
+        "textures": textures,
+        "keys": list(keys),
+        "source": "MakeHuman (CC0) via MPFB",
+    }
     with open(os.path.splitext(OUT)[0] + ".json", "w") as f:
         json.dump(meta, f, indent=2)
-    print("wrote", OUT, os.path.getsize(OUT), "bytes")
+    print("wrote", OUT, os.path.getsize(OUT), "bytes;", len(keys), "morph targets")
 
 
 main()

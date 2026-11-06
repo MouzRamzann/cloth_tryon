@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import glbBase64 from '../../assets/models/human.glb';
+import { shapeForBuild } from '../../src/lib/body';
 import { createHuman } from '../../src/lib/human3d/human';
 import TEXTURE_URLS from './textures.gen.js';
 import META from '../../assets/models/human.json';
@@ -13,39 +14,159 @@ import META from '../../assets/models/human.json';
 const W = 1600;
 const H = 900;
 const BG = '#E8DED1';
+const S = (build, extra = {}) => ({ ...shapeForBuild(build), ...extra });
+const GYM = {
+  fat: -0.5,
+  muscle: 1,
+  arms: 1,
+  chest: 1,
+  shoulders: 0.8,
+  back: 1,
+  abs: 1,
+  thighs: 0.8,
+  calves: 0.7,
+  neck: 0.6,
+};
 const SHOTS = [
   {
-    combo: 'woman_average',
-    hair: 'wavy',
+    p: 'woman',
+    shape: S('slim'),
+    hair: 'long',
+    skin: 'fair',
+    hairColor: 'blonde',
+    view: 'front',
+    note: 'woman slim',
+  },
+  {
+    p: 'woman',
+    shape: S('average'),
+    hair: 'sidebob',
     skin: 'light-brown',
     hairColor: 'dark-brown',
-    view: 'three',
+    view: 'front',
+    note: 'woman average',
   },
-  { combo: 'woman_slim', hair: 'long', skin: 'fair', hairColor: 'blonde', view: 'three' },
-  { combo: 'woman_curvy', hair: 'curly', skin: 'deep-brown', hairColor: 'black', view: 'three' },
-  { combo: 'woman_broad', hair: 'crop', skin: 'medium-brown', hairColor: 'auburn', view: 'side' },
-  { combo: 'man_average', hair: 'crop', skin: 'brown', hairColor: 'black', view: 'three' },
-  { combo: 'man_slim', hair: 'wavy', skin: 'light', hairColor: 'brown', view: 'front' },
-  { combo: 'man_curvy', hair: 'curly', skin: 'deep-brown', hairColor: 'black', view: 'three' },
-  { combo: 'man_broad', hair: 'crop', skin: 'light-brown', hairColor: 'dark-brown', view: 'back' },
-  { combo: 'person_average', hair: 'long', skin: 'light', hairColor: 'grey', view: 'three' },
   {
-    combo: 'woman_average',
+    p: 'woman',
+    shape: S('curvy'),
+    hair: 'curly',
+    skin: 'deep-brown',
+    hairColor: 'black',
+    view: 'front',
+    note: 'woman curvy',
+  },
+  {
+    p: 'woman',
+    shape: S('broad'),
+    hair: 'ponytail',
+    skin: 'medium-brown',
+    hairColor: 'auburn',
+    view: 'front',
+    note: 'woman broad',
+  },
+  {
+    p: 'man',
+    shape: S('slim'),
+    hair: 'fringe',
+    skin: 'light',
+    hairColor: 'brown',
+    view: 'front',
+    note: 'man slim',
+  },
+  {
+    p: 'man',
+    shape: S('average'),
+    hair: 'crop',
+    skin: 'brown',
+    hairColor: 'black',
+    view: 'front',
+    note: 'man average',
+  },
+  {
+    p: 'man',
+    shape: S('curvy', { belly: 0.8 }),
+    hair: 'messy',
+    skin: 'light-brown',
+    hairColor: 'dark-brown',
+    view: 'front',
+    note: 'man curvy + belly',
+  },
+  {
+    p: 'man',
+    shape: S('broad'),
+    hair: 'slicked',
+    skin: 'deep-brown',
+    hairColor: 'black',
+    view: 'front',
+    note: 'man broad',
+  },
+  {
+    p: 'man',
+    shape: { ...S('average'), ...GYM },
+    hair: 'crop',
+    skin: 'light-brown',
+    hairColor: 'black',
+    view: 'three',
+    note: 'man gym (all muscle sliders max)',
+  },
+  {
+    p: 'woman',
+    shape: { ...S('average'), ...GYM, bust: 0 },
+    hair: 'braid',
+    skin: 'brown',
+    hairColor: 'black',
+    view: 'three',
+    note: 'woman gym',
+  },
+  {
+    p: 'man',
+    shape: { ...S('average'), ...GYM },
+    hair: 'crop',
+    skin: 'light-brown',
+    hairColor: 'black',
+    view: 'torso',
+    note: 'gym torso close-up',
+  },
+  {
+    p: 'person',
+    shape: S('average'),
     hair: 'wavy',
+    skin: 'light',
+    hairColor: 'grey',
+    view: 'three',
+    note: 'person average',
+  },
+];
+const HAIRS = [
+  'buzz',
+  'crop',
+  'sidepart',
+  'shortcurls',
+  'bob',
+  'wavy',
+  'long',
+  'ponytail',
+  'braid',
+  'curly',
+];
+for (const h of HAIRS)
+  SHOTS.push({
+    p: h === 'messy' || h === 'fringe' || h === 'crop' ? 'man' : 'woman',
+    shape: S('average'),
+    hair: h,
     skin: 'light-brown',
     hairColor: 'dark-brown',
     view: 'face',
-  },
-  { combo: 'man_average', hair: 'crop', skin: 'brown', hairColor: 'black', view: 'face' },
-  { combo: 'person_curvy', hair: 'curly', skin: 'fair', hairColor: 'auburn', view: 'face' },
-];
+    note: `hair: ${h}`,
+  });
 const SHOT_S = 2;
 const VIEWS = {
   front: { az: 0, el: 0.04, d: 4.2, ty: 0.88 },
   three: { az: 0.5, el: 0.06, d: 4.2, ty: 0.88 },
   side: { az: Math.PI / 2, el: 0.04, d: 4.2, ty: 0.88 },
   back: { az: Math.PI, el: 0.06, d: 4.2, ty: 0.88 },
-  face: { az: 0.35, el: 0.02, d: 0.9, ty: 1.5 },
+  face: { az: 0.45, el: 0.02, d: 1.15, ty: 1.48 },
+  torso: { az: 0.3, el: 0.05, d: 1.6, ty: 1.15 },
 };
 
 const b64ToBuffer = (b64) => {
@@ -134,14 +255,14 @@ runSim(
       resize,
       render(t) {
         const s = SHOTS[Math.min(SHOTS.length - 1, Math.floor(t / SHOT_S))];
-        const [presentation, build] = s.combo.split('_');
         const cfg = {
-          presentation,
-          build,
+          presentation: s.p,
+          build: 'average',
           height: 'average height',
           skinTone: s.skin,
           hairStyle: s.hair,
           hairColor: s.hairColor,
+          shape: s.shape,
         };
         human.update(cfg, cfg, 1);
         const v = VIEWS[s.view];
@@ -151,7 +272,7 @@ runSim(
           v.d * Math.cos(v.el) * Math.cos(v.az),
         );
         camera.lookAt(0, v.ty, 0);
-        info.textContent = `${s.combo.replace('_', ' · ')} · ${s.hair} · ${s.view}`;
+        info.textContent = s.note;
         renderer.render(scene, camera);
         return {};
       },

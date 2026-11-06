@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 
-import { HAIR_COLORS, HEIGHT_SCALE, SKIN_TONES, type BodyConfig } from '../body';
+import { basicHairStyle, HAIR_COLORS, HEIGHT_SCALE, SKIN_TONES, type BodyConfig } from '../body';
 import type { GenPresentation, Measurements } from '../templates/generator/measurements';
 import { bodySections, measurements, mirror, type BodySections } from './body3d';
 import { hairGeometry, type HairStyle } from './hair3d';
@@ -27,7 +27,7 @@ export function poseFor(body: BodyConfig): MannequinPose {
     m: measurements(body.presentation, body.build),
     heightScale: HEIGHT_SCALE[body.height],
     skin: SKIN_TONES.find((s) => s.id === body.skinTone)!.hex,
-    hairStyle: body.hairStyle,
+    hairStyle: basicHairStyle(body.hairStyle),
     hairColor: HAIR_COLORS.find((c) => c.id === body.hairColor)!.hex,
   };
 }

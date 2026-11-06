@@ -1,7 +1,7 @@
 /**
  * @jest-environment @shopify/react-native-skia/jestEnv.js
  */
-import { BUILD_OPTIONS, HAIR_STYLES, PRESENTATION_OPTIONS } from '../../body';
+import { basicHairStyle, BUILD_OPTIONS, HAIR_STYLES, PRESENTATION_OPTIONS } from '../../body';
 import { GARMENTS } from '../../catalog';
 import { allGarmentFiles } from '../generator/garments';
 import { templateSchema } from '../format';
@@ -98,7 +98,10 @@ describe('generator and app catalogue agree', () => {
   it('has the same builds, presentations and hair styles', () => {
     expect([...GEN_BUILDS].sort()).toEqual(ids(BUILD_OPTIONS));
     expect([...GEN_PRESENTATIONS].sort()).toEqual(ids(PRESENTATION_OPTIONS));
-    expect([...GEN_HAIR_STYLES].sort()).toEqual(ids(HAIR_STYLES));
+    // The 2D art has four hairstyles; every 3D hairstyle maps to one of them.
+    expect([...GEN_HAIR_STYLES].sort()).toEqual(
+      [...new Set(HAIR_STYLES.map((h) => basicHairStyle(h.id)))].sort(),
+    );
   });
 
   it('generated files are up to date (run `npm run templates` if this fails)', () => {

@@ -6,24 +6,61 @@
 import * as THREE from 'three';
 
 import type { BodyConfig } from '../body';
-import { HAIR_COLORS, HEIGHT_SCALE, SKIN_TONES } from '../body';
+import { HAIR_COLORS, HAIR_STYLES, heightScaleOf, SKIN_TONES } from '../body';
 import { easeInOutCubic } from '../mannequin3d/pose';
+import { createCpuMorph, type CpuMorph } from './cpuMorph';
 import { createSkinMaterial, type SkinMaterial } from './skinMaterial';
 
 export type HumanMeta = {
-  morphs: string[];
+  keys: string[];
+  /** Stature per presentation (metres), before the height slider. */
   stature: Record<string, number>;
+  macroAxes: string[];
+  bustFor: string[];
+  localAxes: string[];
   textures: Record<string, string>;
   hair: Record<string, string>;
 };
 
 export type HumanTextures = Partial<Record<string, THREE.Texture>>;
 
-export const HAIR_PARTS = ['hair_crop', 'hair_wavy', 'hair_long', 'hair_curly'] as const;
+export const HAIR_PARTS = HAIR_STYLES.map((h) => `hair_${h.id}`);
 const FACE_PARTS = ['eyes', 'eyebrows', 'eyelashes'] as const;
 
-export const comboOf = (b: Pick<BodyConfig, 'presentation' | 'build'>) =>
-  `${b.presentation}_${b.build}`;
+/**
+ * Morph weights for a body config. The model's basis is the "person" body; presentation bases,
+ * per-presentation macro deltas (fat, muscle, bust) and the anatomical +/- targets add on top.
+ */
+export function morphWeights(
+  b: Pick<BodyConfig, 'presentation' | 'shape'>,
+  meta: Pick<HumanMeta, 'macroAxes' | 'bustFor' | 'localAxes'>,
+): Record<string, number> {
+  const w: Record<string, number> = {};
+  const p = b.presentation;
+  if (p !== 'person') w[`p:${p}`] = 1;
+  const shape = b.shape as Record<string, number>;
+  for (const axis of meta.macroAxes) {
+    if (axis === 'bust' && !meta.bustFor.includes(p)) continue;
+    const v = shape[axis] ?? 0;
+    if (v) w[`${p}:${axis}${v > 0 ? '+' : '-'}`] = Math.abs(v);
+  }
+  for (const axis of meta.localAxes) {
+    const v = shape[axis] ?? 0;
+    if (v) w[`${axis}${v > 0 ? '+' : '-'}`] = Math.abs(v);
+  }
+  return w;
+}
+
+/** Linear blend of two weight sets. */
+export function blendWeights(a: Record<string, number>, b: Record<string, number>, k: number) {
+  const out: Record<string, number> = {};
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const v = (a[key] ?? 0) * (1 - k) + (b[key] ?? 0) * k;
+    if (v) out[key] = v;
+  }
+  return out;
+}
+
 const topFor = (b: Pick<BodyConfig, 'presentation'>) => (b.presentation === 'man' ? 0 : 1);
 
 export type Human = {
@@ -62,7 +99,17 @@ export function createHuman(
 
   const skin = createSkinMaterial();
   const body = meshes.get('body');
-  if (body) body.material = skin;
+  let bodyMorph: CpuMorph | null = null;
+  if (body) {
+    body.material = skin;
+    // The body is morphed on the CPU so its normals (and therefore its muscles) are lit correctly.
+    const names = { ...(body.morphTargetDictionary ?? {}) };
+    bodyMorph = createCpuMorph(body.geometry, names);
+    body.morphTargetDictionary = undefined;
+    body.morphTargetInfluences = undefined;
+    body.updateMorphTargets();
+  }
+  let lastBodyKey = '';
 
   const materials: THREE.Material[] = [skin];
   const hairMats = new Map<string, THREE.MeshStandardMaterial>();
@@ -82,15 +129,15 @@ export function createHuman(
     if (isHair) hairMats.set(part, mat);
   }
 
-  const setMorph = (mesh: THREE.Mesh, a: string, b: string, k: number) => {
+  const setMorphs = (mesh: THREE.Mesh, weights: Record<string, number>) => {
     const dict = mesh.morphTargetDictionary;
     const inf = mesh.morphTargetInfluences;
     if (!dict || !inf) return;
     inf.fill(0);
-    const ia = dict[a];
-    const ib = dict[b];
-    if (ia !== undefined) inf[ia] = (inf[ia] ?? 0) + (1 - k);
-    if (ib !== undefined) inf[ib] = (inf[ib] ?? 0) + k;
+    for (const [key, v] of Object.entries(weights)) {
+      const i = dict[key];
+      if (i !== undefined) inf[i] = v;
+    }
   };
 
   const color = new THREE.Color();
@@ -99,9 +146,15 @@ export function createHuman(
     skin,
     update(prev, next, kRaw) {
       const k = easeInOutCubic(kRaw);
-      const a = comboOf(prev);
-      const b = comboOf(next);
-      for (const mesh of meshes.values()) setMorph(mesh, a, b, k);
+      const weights = blendWeights(morphWeights(prev, meta), morphWeights(next, meta), k);
+      for (const mesh of meshes.values()) if (mesh !== body) setMorphs(mesh, weights);
+      const bodyKey = JSON.stringify(weights);
+      if (bodyMorph && bodyKey !== lastBodyKey) {
+        lastBodyKey = bodyKey;
+        bodyMorph.apply(weights);
+      }
+      const a = prev.presentation;
+      const b = next.presentation;
 
       skin.setSkin(
         '#' +
@@ -126,7 +179,7 @@ export function createHuman(
       }
 
       const hs =
-        HEIGHT_SCALE[prev.height] + (HEIGHT_SCALE[next.height] - HEIGHT_SCALE[prev.height]) * k;
+        heightScaleOf(prev.shape) + (heightScaleOf(next.shape) - heightScaleOf(prev.shape)) * k;
       const ws = 1 + (hs - 1) * 0.35;
       root.scale.set(ws, hs, ws);
     },

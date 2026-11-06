@@ -3,7 +3,14 @@
  */
 import { Skia } from '@shopify/react-native-skia';
 
-import { DEFAULT_BODY, BUILD_OPTIONS, HAIR_COLORS, HAIR_STYLES, SKIN_TONES } from '../../body';
+import {
+  DEFAULT_BODY,
+  BUILD_OPTIONS,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  SKIN_TONES,
+  shapeForBuild,
+} from '../../body';
 import { GARMENTS, getGarment } from '../../catalog';
 import {
   buildSpec,
@@ -142,6 +149,7 @@ describe('specToFigure', () => {
           skinTone: SKIN_TONES[5]!.id,
           hairStyle: HAIR_STYLES[3]!.id,
           hairColor: HAIR_COLORS[4]!.id,
+          shape: shapeForBuild(BUILD_OPTIONS[2]!.id),
         };
         const back = specToFigure(buildSpec(body, o, 'cafe'));
         expect(back.body).toEqual(body);

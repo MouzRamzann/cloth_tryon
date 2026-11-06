@@ -26,7 +26,7 @@ export const HEIGHT_OPTIONS = [
   { id: 'tall', label: 'Tall' },
 ] as const satisfies readonly Option<Height>[];
 
-/** Vertical scale of the figure per height. Applied around the feet. */
+/** Vertical scale of the 2D figure per height label (the 3D body uses the height slider). */
 export const HEIGHT_SCALE: Record<Height, number> = {
   short: 0.93,
   'average height': 1,
@@ -42,12 +42,18 @@ export const SKIN_TONES = [
   { id: 'deep-brown', label: 'deep brown', hex: '#4B2E20' },
 ] as const;
 
-/** `{color}` is replaced with the hair colour label. */
+/** `{color}` is replaced with the hair colour label. Ids match the 3D model's hair parts. */
 export const HAIR_STYLES = [
+  { id: 'messy', name: 'Messy', label: 'short messy {color} hair' },
   { id: 'crop', name: 'Crop', label: 'short cropped {color} hair' },
-  { id: 'wavy', name: 'Wavy', label: 'thick wavy {color} hair, medium length' },
+  { id: 'fringe', name: 'Swept fringe', label: 'short {color} hair with a long swept fringe' },
+  { id: 'slicked', name: 'Slicked back', label: 'short slicked-back {color} hair' },
+  { id: 'sidebob', name: 'Side bob', label: 'asymmetric {color} bob' },
+  { id: 'wavy', name: 'Wavy bob', label: 'thick wavy {color} hair, medium length' },
   { id: 'long', name: 'Long', label: 'long straight {color} hair' },
-  { id: 'curly', name: 'Curly', label: 'voluminous curly {color} hair, shoulder length' },
+  { id: 'ponytail', name: 'Ponytail', label: 'long {color} hair tied in a ponytail' },
+  { id: 'braid', name: 'Side braid', label: '{color} hair swept into a side braid' },
+  { id: 'curly', name: 'Afro', label: 'voluminous curly {color} hair, afro' },
 ] as const;
 
 export const HAIR_COLORS = [
@@ -61,8 +67,112 @@ export const HAIR_COLORS = [
 
 export type SkinToneId = (typeof SKIN_TONES)[number]['id'];
 export type HairStyleId = (typeof HAIR_STYLES)[number]['id'];
+
+/** The 2D figure and generated mannequin only have four hairstyles; the nearest one for each id. */
+export type BasicHairStyle = 'crop' | 'wavy' | 'long' | 'curly';
+const BASIC_HAIR: Record<HairStyleId, BasicHairStyle> = {
+  messy: 'crop',
+  crop: 'crop',
+  fringe: 'crop',
+  slicked: 'crop',
+  sidebob: 'wavy',
+  wavy: 'wavy',
+  long: 'long',
+  ponytail: 'long',
+  braid: 'long',
+  curly: 'curly',
+};
+export const basicHairStyle = (id: HairStyleId): BasicHairStyle => BASIC_HAIR[id] ?? 'crop';
 export type HairColorId = (typeof HAIR_COLORS)[number]['id'];
 export type BodyBuild = (typeof BUILD_OPTIONS)[number]['id'];
+
+// ---------------------------------------------------------------------------
+// Body shape: every slider is -1..1 and drives one anatomical morph target pair in the 3D model.
+// ---------------------------------------------------------------------------
+
+export const SHAPE_AXES = [
+  { id: 'height', label: 'Height', group: 'Overall' },
+  { id: 'fat', label: 'Body fat', group: 'Overall' },
+  { id: 'muscle', label: 'Muscle', group: 'Overall' },
+  { id: 'bust', label: 'Bust', group: 'Overall', only: ['woman', 'person'] },
+  { id: 'shoulders', label: 'Shoulder width', group: 'Upper body' },
+  { id: 'chest', label: 'Chest', group: 'Upper body' },
+  { id: 'back', label: 'V-taper', group: 'Upper body' },
+  { id: 'arms', label: 'Arm muscle', group: 'Upper body' },
+  { id: 'armSize', label: 'Arm size', group: 'Upper body' },
+  { id: 'neck', label: 'Neck', group: 'Upper body' },
+  { id: 'waist', label: 'Waist', group: 'Core' },
+  { id: 'belly', label: 'Belly', group: 'Core' },
+  { id: 'abs', label: 'Abs definition', group: 'Core' },
+  { id: 'hips', label: 'Hips', group: 'Lower body' },
+  { id: 'glutes', label: 'Glutes', group: 'Lower body' },
+  { id: 'thighs', label: 'Thigh muscle', group: 'Lower body' },
+  { id: 'thighSize', label: 'Thigh size', group: 'Lower body' },
+  { id: 'calves', label: 'Calves', group: 'Lower body' },
+] as const;
+
+export type ShapeAxis = (typeof SHAPE_AXES)[number]['id'];
+export type BodyShape = Record<ShapeAxis, number>;
+
+export const NEUTRAL_SHAPE = Object.fromEntries(SHAPE_AXES.map((a) => [a.id, 0])) as BodyShape;
+
+/** Builds are starting points; every slider can be adjusted afterwards. */
+export const BUILD_PRESETS: Record<BodyBuild, Partial<BodyShape>> = {
+  slim: {
+    fat: -0.75,
+    shoulders: -0.15,
+    waist: -0.45,
+    hips: -0.3,
+    armSize: -0.45,
+    thighSize: -0.45,
+    glutes: -0.3,
+    neck: -0.2,
+  },
+  average: {},
+  curvy: {
+    fat: 0.45,
+    bust: 0.65,
+    waist: -0.15,
+    hips: 0.75,
+    glutes: 0.8,
+    thighSize: 0.55,
+    armSize: 0.2,
+  },
+  broad: {
+    fat: -0.15,
+    muscle: 0.9,
+    shoulders: 0.65,
+    chest: 0.75,
+    back: 0.8,
+    arms: 0.8,
+    abs: 0.7,
+    thighs: 0.6,
+    calves: 0.5,
+    neck: 0.5,
+  },
+};
+
+export const shapeForBuild = (build: BodyBuild): BodyShape => ({
+  ...NEUTRAL_SHAPE,
+  ...BUILD_PRESETS[build],
+});
+
+/** Height slider -1..1 → vertical scale (about ±9%, roughly ±15 cm). */
+export const heightScaleOf = (shape: Pick<BodyShape, 'height'>) => 1 + shape.height * 0.09;
+
+/** Spec height label from the slider. */
+export const heightLabelOf = (shape: Pick<BodyShape, 'height'>): Height =>
+  shape.height <= -0.33 ? 'short' : shape.height >= 0.33 ? 'tall' : 'average height';
+
+/** Height slider value for a spec label (used when loading a spec). */
+export const HEIGHT_FROM_LABEL: Record<Height, number> = {
+  short: -0.6,
+  'average height': 0,
+  tall: 0.6,
+};
+
+export const axisApplies = (axis: (typeof SHAPE_AXES)[number], presentation: Presentation) =>
+  !('only' in axis) || (axis.only as readonly string[]).includes(presentation);
 
 /** What the body builder edits. Stored locally; converted to spec labels with `toSpecBody`. */
 export type BodyConfig = {
@@ -72,6 +182,8 @@ export type BodyConfig = {
   skinTone: SkinToneId;
   hairStyle: HairStyleId;
   hairColor: HairColorId;
+  /** Fine-grained shape, -1..1 per axis. `build` is the preset it started from. */
+  shape: BodyShape;
 };
 
 export const DEFAULT_BODY: BodyConfig = {
@@ -81,6 +193,7 @@ export const DEFAULT_BODY: BodyConfig = {
   skinTone: 'light-brown',
   hairStyle: 'wavy',
   hairColor: 'dark-brown',
+  shape: shapeForBuild('average'),
 };
 
 const byId = <T extends { id: string }>(list: readonly T[], id: string): T => {
@@ -111,12 +224,41 @@ export function toSpecBody(config: BodyConfig): Body {
 export function sanitizeBody(input: Partial<Record<keyof BodyConfig, unknown>>): BodyConfig {
   const pick = <K extends keyof BodyConfig>(key: K, list: readonly { id: string }[]) =>
     (list.some((o) => o.id === input[key]) ? input[key] : DEFAULT_BODY[key]) as BodyConfig[K];
+  const build = pick('build', BUILD_OPTIONS);
+  const height = pick('height', HEIGHT_OPTIONS);
+  const raw = (input.shape && typeof input.shape === 'object' ? input.shape : null) as Record<
+    string,
+    unknown
+  > | null;
+  const shape = raw
+    ? (Object.fromEntries(
+        SHAPE_AXES.map((a) => {
+          const v = raw[a.id];
+          return [
+            a.id,
+            typeof v === 'number' && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0,
+          ];
+        }),
+      ) as BodyShape)
+    : { ...shapeForBuild(build), height: HEIGHT_FROM_LABEL[height] };
   return {
     presentation: pick('presentation', PRESENTATION_OPTIONS),
-    build: pick('build', BUILD_OPTIONS),
-    height: pick('height', HEIGHT_OPTIONS),
+    build,
+    height: heightLabelOf(shape),
     skinTone: pick('skinTone', SKIN_TONES),
     hairStyle: pick('hairStyle', HAIR_STYLES),
     hairColor: pick('hairColor', HAIR_COLORS),
+    shape,
   };
+}
+
+/** Applies a patch, keeping `height` (spec label) in step with the height slider and resetting the
+ * shape to the preset when the build changes. */
+export function applyBodyPatch(body: BodyConfig, patch: Partial<BodyConfig>): BodyConfig {
+  const next = { ...body, ...patch };
+  if (patch.build && patch.build !== body.build && !patch.shape) {
+    next.shape = { ...shapeForBuild(patch.build), height: body.shape.height };
+  }
+  next.height = heightLabelOf(next.shape);
+  return next;
 }

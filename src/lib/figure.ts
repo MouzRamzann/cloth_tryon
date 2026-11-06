@@ -2,7 +2,7 @@
  * Figure assembly: which templates make up the dressed mannequin, how each region is filled, how
  * the 400×1000 figure viewBox maps onto a canvas, and which garment a tap lands on.
  */
-import { HEIGHT_SCALE, hairColor, skinTone, type BodyConfig } from './body';
+import { basicHairStyle, HEIGHT_SCALE, hairColor, skinTone, type BodyConfig } from './body';
 import { DRAW_ORDER, getGarment, HAIR_AFTER, type GarmentDef } from './catalog';
 import type { Piece, Placement, RegionFill } from './draw/drawFigure';
 import { fillShader } from './draw/patternTile';
@@ -104,7 +104,7 @@ export function hairPiece(body: BodyConfig, loader: TemplateLoader = defaultLoad
   const hair = hairColor(body.hairColor).hex;
   return {
     key: 'hair',
-    drawing: prepareDrawing(loader.hair(body.hairStyle).worn),
+    drawing: prepareDrawing(loader.hair(basicHairStyle(body.hairStyle)).worn),
     fillFor: () => ({ color: hair }),
   };
 }

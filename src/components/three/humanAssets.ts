@@ -18,9 +18,15 @@ const TEXTURES: Record<string, number> = {
   eyes: require('../../../assets/models/textures/eyes.png'),
   eyebrows: require('../../../assets/models/textures/eyebrows.png'),
   eyelashes: require('../../../assets/models/textures/eyelashes.png'),
+  hair_messy: require('../../../assets/models/textures/hair_messy.png'),
   hair_crop: require('../../../assets/models/textures/hair_crop.png'),
+  hair_fringe: require('../../../assets/models/textures/hair_fringe.png'),
+  hair_slicked: require('../../../assets/models/textures/hair_slicked.png'),
+  hair_sidebob: require('../../../assets/models/textures/hair_sidebob.png'),
   hair_wavy: require('../../../assets/models/textures/hair_wavy.png'),
   hair_long: require('../../../assets/models/textures/hair_long.png'),
+  hair_ponytail: require('../../../assets/models/textures/hair_ponytail.png'),
+  hair_braid: require('../../../assets/models/textures/hair_braid.png'),
   hair_curly: require('../../../assets/models/textures/hair_curly.png'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */

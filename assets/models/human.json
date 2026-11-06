@@ -1,84 +1,109 @@
 {
-  "morphs": [
-    "woman_slim",
-    "woman_average",
-    "woman_curvy",
-    "woman_broad",
-    "man_slim",
-    "man_average",
-    "man_curvy",
-    "man_broad",
-    "person_slim",
-    "person_average",
-    "person_curvy",
-    "person_broad"
-  ],
-  "parts": [
-    "body",
-    "eyes",
-    "eyebrows",
-    "eyelashes",
-    "hair_crop",
-    "hair_wavy",
-    "hair_long",
-    "hair_curly"
-  ],
+  "basis": "person",
   "stature": {
-    "woman_slim": 1.5915,
-    "woman_average": 1.5905,
-    "woman_curvy": 1.5905,
-    "woman_broad": 1.5905,
-    "man_slim": 1.7298,
-    "man_average": 1.7298,
-    "man_curvy": 1.7298,
-    "man_broad": 1.7298,
-    "person_slim": 1.6599,
-    "person_average": 1.6594,
-    "person_curvy": 1.6594,
-    "person_broad": 1.6594
+    "woman": 1.5905,
+    "man": 1.7298,
+    "person": 1.6594
+  },
+  "macroAxes": [
+    "fat",
+    "muscle",
+    "bust"
+  ],
+  "bustFor": [
+    "woman",
+    "person"
+  ],
+  "localAxes": [
+    "shoulders",
+    "chest",
+    "back",
+    "arms",
+    "armSize",
+    "waist",
+    "belly",
+    "abs",
+    "hips",
+    "glutes",
+    "thighs",
+    "thighSize",
+    "calves",
+    "neck"
+  ],
+  "hair": {
+    "messy": "short01",
+    "crop": "short02",
+    "fringe": "short03",
+    "slicked": "short04",
+    "sidebob": "bob01",
+    "wavy": "bob02",
+    "long": "long01",
+    "ponytail": "ponytail01",
+    "braid": "braid01",
+    "curly": "afro01"
   },
   "textures": {
     "eyes": "textures/eyes.png",
     "eyebrows": "textures/eyebrows.png",
     "eyelashes": "textures/eyelashes.png",
+    "hair_messy": "textures/hair_messy.png",
     "hair_crop": "textures/hair_crop.png",
+    "hair_fringe": "textures/hair_fringe.png",
+    "hair_slicked": "textures/hair_slicked.png",
+    "hair_sidebob": "textures/hair_sidebob.png",
     "hair_wavy": "textures/hair_wavy.png",
     "hair_long": "textures/hair_long.png",
+    "hair_ponytail": "textures/hair_ponytail.png",
+    "hair_braid": "textures/hair_braid.png",
     "hair_curly": "textures/hair_curly.png"
   },
-  "hair": {
-    "crop": "short02",
-    "wavy": "bob02",
-    "long": "long01",
-    "curly": "afro01"
-  },
-  "builds": {
-    "slim": {
-      "weight": 0.28,
-      "muscle": 0.42,
-      "proportions": 0.55
-    },
-    "average": {
-      "weight": 0.5,
-      "muscle": 0.5,
-      "proportions": 0.5
-    },
-    "curvy": {
-      "weight": 0.72,
-      "muscle": 0.42,
-      "proportions": 0.5,
-      "cupsize": 0.68
-    },
-    "broad": {
-      "weight": 0.62,
-      "muscle": 0.82,
-      "proportions": 0.5
-    }
-  },
-  "presentations": {
-    "woman": 0.0,
-    "man": 1.0,
-    "person": 0.5
-  },
+  "keys": [
+    "p:woman",
+    "p:man",
+    "woman:fat+",
+    "woman:fat-",
+    "woman:muscle+",
+    "woman:muscle-",
+    "woman:bust+",
+    "woman:bust-",
+    "man:fat+",
+    "man:fat-",
+    "man:muscle+",
+    "man:muscle-",
+    "person:fat+",
+    "person:fat-",
+    "person:muscle+",
+    "person:muscle-",
+    "person:bust+",
+    "person:bust-",
+    "shoulders+",
+    "shoulders-",
+    "chest+",
+    "chest-",
+    "back+",
+    "back-",
+    "arms+",
+    "arms-",
+    "armSize+",
+    "armSize-",
+    "waist+",
+    "waist-",
+    "belly+",
+    "belly-",
+    "abs+",
+    "abs-",
+    "hips+",
+    "hips-",
+    "glutes+",
+    "glutes-",
+    "thighs+",
+    "thighs-",
+    "thighSize+",
+    "thighSize-",
+    "calves+",
+    "calves-",
+    "neck+",
+    "neck-"
+  ],
   "source": "MakeHuman (CC0) via MPFB"
 }

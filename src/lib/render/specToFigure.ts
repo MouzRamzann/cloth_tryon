@@ -9,6 +9,8 @@ import {
   HAIR_COLORS,
   HAIR_STYLES,
   hairLabel,
+  HEIGHT_FROM_LABEL,
+  shapeForBuild,
   SKIN_TONES,
   type BodyConfig,
 } from '../body';
@@ -44,6 +46,7 @@ export function specToFigure(input: OutfitSpec): { body: BodyConfig; outfit: Out
     height: b.height,
     skinTone: skin.id,
     ...hair,
+    shape: { ...shapeForBuild(build), height: HEIGHT_FROM_LABEL[b.height] },
   };
 
   const outfit: Outfit = {};
